@@ -15,13 +15,15 @@
   import ShapeGlyph from '../inspector/ShapeGlyph.svelte';
   import ShapePicker from '../inspector/ShapePicker.svelte';
   import OutlineTool from './OutlineTool.svelte';
+  import MaterialTestTool from './MaterialTestTool.svelte';
 
   type Entry =
     | { id: Tool; label: string; key: string; icon: Component; design: boolean }
     | 'divider'
     | 'shapes'
     | 'image'
-    | 'outline';
+    | 'outline'
+    | 'material-test';
 
   const tools: Entry[] = [
     { id: 'select', label: 'Select', key: 'V', icon: MousePointer2, design: true },
@@ -34,6 +36,7 @@
     'image',
     'divider',
     'outline',
+    'material-test',
     { id: 'measure', label: 'Measure', key: 'M', icon: Ruler, design: false },
   ];
 
@@ -57,6 +60,8 @@
       >
     {:else if tool === 'outline'}
       <OutlineTool disabled={!designing} />
+    {:else if tool === 'material-test'}
+      <MaterialTestTool disabled={!designing} />
     {:else if tool === 'shapes'}
       <Popover.Root bind:open={pickerOpen}>
         <Popover.Trigger
