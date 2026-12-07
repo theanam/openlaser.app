@@ -4,6 +4,7 @@
  * read off the settings that look right.
  */
 import { multiply, translation } from '../geometry/mat2d';
+import { depthFromSpeed, speedFromDepth } from './depth';
 import { DEFAULT_FILL_SETTINGS, defaultLayer } from './layer-defaults';
 import { makeId, type MakeId } from './ids';
 import { rectanglePath } from './shapes';
@@ -100,9 +101,19 @@ export function clampMaterialTest(o: MaterialTestOptions): MaterialTestOptions {
   };
 }
 
-/** How speeds read on the labels: mm/s for machines shown in mm/s, mm/min otherwise. */
+/** How speeds read on the labels, in the machine's own unit: mm/min, mm/s or LaserPecker depth. */
 function speedLabel(speed: number, unit: SpeedUnit): string {
+  if (unit === 'depth') return String(depthFromSpeed(speed));
   return unit === 'mm/s' ? String(Math.round((speed / 60) * 10) / 10) : String(Math.round(speed));
+}
+
+/**
+ * Column speeds in mm/min. Depth machines step evenly in depth, since the device burns whole
+ * depths and even speed steps would bunch up at the shallow end.
+ */
+function columnSpeeds(o: MaterialTestOptions, unit: SpeedUnit): number[] {
+  if (unit !== 'depth') return testSteps(o.speedMin, o.speedMax, o.columns);
+  return testSteps(depthFromSpeed(o.speedMin), depthFromSpeed(o.speedMax), o.columns).map(speedFromDepth);
 }
 
 /** Light to dark by power, so the grid on screen reads like the burn will. */
@@ -126,8 +137,9 @@ export function materialTest(
   const place = config.place ?? [1, 0, 0, 1, 0, 0];
   const unit = config.speedUnit ?? 'mm/min';
   const id = config.id ?? makeId;
-  const powers = testSteps(o.powerMin, o.powerMax, o.rows, 1);
-  const speeds = testSteps(o.speedMin, o.speedMax, o.columns);
+  // Depth machines burn whole percents, so the labels show what the device gets.
+  const powers = testSteps(o.powerMin, o.powerMax, o.rows, unit === 'depth' ? 0 : 1);
+  const speeds = columnSpeeds(o, unit);
   const powerText = powers.map((p) => `${p}%`);
   const speedText = speeds.map((s) => speedLabel(s, unit));
 

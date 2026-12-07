@@ -3,7 +3,8 @@
   import Grid2x2Check from '@lucide/svelte/icons/grid-2x2-check';
   import NumberField from '$lib/ui/NumberField.svelte';
   import { MATERIAL_TEST_MAX_STEPS, type MaterialTestOptions } from 'libopenlaser/project';
-  import { addMaterialTest, materialTestSize } from '../material-test';
+  import { addMaterialTest, materialTestMaxSpeed, materialTestSize } from '../material-test';
+  import { activeAdapter } from '../machines/registry';
   import { speedFromUnit, speedToUnit } from '../lib/units';
   import { profiles } from '../state/profiles.svelte';
   import { currentBed } from '../state/work-area';
@@ -13,12 +14,18 @@
   let { disabled }: { disabled: boolean } = $props();
 
   const o = $derived(ui.materialTest);
-  const unit = $derived(profiles.active.speedUnit === 'mm/s' ? 'mm/s' : 'mm/min');
+  const unit = $derived(profiles.active.speedUnit);
+  /** LaserPecker sets a burn depth of 1 to 100 where other machines set a speed. */
+  const depth = $derived(unit === 'depth');
+  const maxSpeed = $derived(speedToUnit(materialTestMaxSpeed(), unit));
   const maxS = $derived(profiles.active.maxS);
+  /** S values mean something only where the job is G-code. */
+  const gcode = $derived(activeAdapter().capabilities.gcode);
   const size = $derived(materialTestSize(o));
   const bed = $derived(currentBed());
   const fits = $derived(size.width <= bed.width && size.height <= bed.height);
-  const sValue = (percent: number) => Math.round((percent / 100) * maxS);
+  const powerHint = (row: string, percent: number) =>
+    gcode ? `${row}. On this machine ${percent} % is S${Math.round((percent / 100) * maxS)}` : row;
 
   function set(patch: Partial<MaterialTestOptions>) {
     ui.materialTest = { ...ui.materialTest, ...patch };
@@ -53,7 +60,7 @@
         <span class="muted">{o.rows * o.columns} squares</span>
       </div>
       <p class="muted lede">
-        Power steps down the rows, speed across the columns. Each square gets its own layer.
+        Power steps down the rows, {depth ? 'depth' : 'speed'} across the columns. Each square gets its own layer.
       </p>
 
       <div class="grid">
@@ -79,7 +86,7 @@
         />
         <NumberField
           label="Power from"
-          hint="Top row. On this machine {o.powerMin} % is S{sValue(o.powerMin)}"
+          hint={powerHint('Top row', o.powerMin)}
           unit="%"
           decimals={1}
           min={0}
@@ -91,7 +98,7 @@
         />
         <NumberField
           label="to"
-          hint="Bottom row. On this machine {o.powerMax} % is S{sValue(o.powerMax)}"
+          hint={powerHint('Bottom row', o.powerMax)}
           unit="%"
           decimals={1}
           min={0}
@@ -102,12 +109,13 @@
           testid="mt-power-max"
         />
         <NumberField
-          label="Speed from"
-          hint="Left column"
-          {unit}
+          label={depth ? 'Depth from' : 'Speed from'}
+          hint={depth ? 'Left column. 1 to 100, deeper burns slower' : 'Left column'}
+          unit={depth ? undefined : unit}
           decimals={unit === 'mm/s' ? 1 : 0}
-          step={unit === 'mm/s' ? 1 : 100}
-          min={speedToUnit(1, unit)}
+          step={unit === 'mm/min' ? 100 : 1}
+          min={depth ? 1 : speedToUnit(1, unit)}
+          max={depth ? 100 : maxSpeed}
           value={speedToUnit(o.speedMin, unit)}
           onchange={(v) => set({ speedMin: speedFromUnit(v, unit) })}
           compact
@@ -115,11 +123,12 @@
         />
         <NumberField
           label="to"
-          hint="Right column"
-          {unit}
+          hint={depth ? 'Right column. 1 to 100, deeper burns slower' : 'Right column'}
+          unit={depth ? undefined : unit}
           decimals={unit === 'mm/s' ? 1 : 0}
-          step={unit === 'mm/s' ? 1 : 100}
-          min={speedToUnit(1, unit)}
+          step={unit === 'mm/min' ? 100 : 1}
+          min={depth ? 1 : speedToUnit(1, unit)}
+          max={depth ? 100 : maxSpeed}
           value={speedToUnit(o.speedMax, unit)}
           onchange={(v) => set({ speedMax: speedFromUnit(v, unit) })}
           compact

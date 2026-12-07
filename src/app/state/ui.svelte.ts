@@ -1,8 +1,12 @@
 /** Which overlays are open. Kept apart from the editor so dialogs never touch project state directly. */
 import type { DxfDrawing } from 'libopenlaser/import';
 import type { SvgImportResult } from 'libopenlaser/import';
-import { DEFAULT_CONTOUR, type ContourOptions } from 'libopenlaser/project';
-import { DEFAULT_MATERIAL_TEST, type MaterialTestOptions } from 'libopenlaser/project';
+import {
+  DEFAULT_CONTOUR,
+  DEFAULT_MATERIAL_TEST,
+  type ContourOptions,
+  type MaterialTestOptions,
+} from 'libopenlaser/project';
 import type { Blocker } from '../connect/browser-check';
 
 /** An SVG or DXF waiting in the import dialog for its color → layer choices. */

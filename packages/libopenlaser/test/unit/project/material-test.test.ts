@@ -110,6 +110,19 @@ describe('materialTest', () => {
     expect(test.layers[1].speed).toBe(1200);
   });
 
+  it('steps evenly in depth and labels whole depths and percents on depth machines', () => {
+    const test = materialTest(
+      { ...DEFAULT_MATERIAL_TEST, rows: 3, powerMin: 10, powerMax: 25, speedMin: 2400, speedMax: 600 },
+      { id, speedUnit: 'depth' },
+    );
+    // 2400 mm/min is depth 10 and 600 is depth 40: columns at 10, 20, 30 and 40.
+    expect(test.layers.slice(0, 4).map((l) => l.name)).toEqual(['10% 10', '10% 20', '10% 30', '10% 40']);
+    expect(test.layers.slice(0, 4).map((l) => l.speed)).toEqual([2400, 1200, 800, 600]);
+    // The device takes whole percents: 10, 17.5 and 25 burn and read as 10, 18 and 25.
+    expect([0, 4, 8].map((i) => test.layers[i].power)).toEqual([10, 18, 25]);
+    expect(test.layers[4].name).toBe('18% 10');
+  });
+
   it('compiles to G-code with each square at its own S and F', () => {
     const test = materialTest(DEFAULT_MATERIAL_TEST, { id, place: [1, 0, 0, 1, 20, 20] });
     const plan = compileJob(
