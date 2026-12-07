@@ -2,6 +2,7 @@
 import type { DxfDrawing } from 'libopenlaser/import';
 import type { SvgImportResult } from 'libopenlaser/import';
 import { DEFAULT_CONTOUR, type ContourOptions } from 'libopenlaser/project';
+import { DEFAULT_MATERIAL_TEST, type MaterialTestOptions } from 'libopenlaser/project';
 import type { Blocker } from '../connect/browser-check';
 
 /** An SVG or DXF waiting in the import dialog for its color → layer choices. */
@@ -22,6 +23,9 @@ class Ui {
   /** Outline tool popover and its settings, kept for the session. */
   outlineOpen = $state(false);
   outline = $state<ContourOptions>({ ...DEFAULT_CONTOUR });
+  /** Material test popover and its settings, kept for the session. */
+  materialTestOpen = $state(false);
+  materialTest = $state<MaterialTestOptions>({ ...DEFAULT_MATERIAL_TEST });
   vectorImport = $state.raw<PendingVectorImport | null>(null);
   printOpen = $state(false);
   /** Image being traced, when the Trace dialog is open. */

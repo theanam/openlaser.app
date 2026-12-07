@@ -308,3 +308,9 @@ Every step has a small illustration of what to look for, because many users of t
 - **The trace worker ships with the library**, emitted beside the modules and loaded relative to them.
 - **Every library change is a release.** The commit bumps the version, and a push to `main` that touches `packages/libopenlaser` publishes it with npm trusted publishing (`.github/workflows/publish-lib.yml`), then tags it `libopenlaser-v<version>`. The run fails when the version was already released, so a change cannot ship unreleased. The first version went up by hand, since trusted publishing needs the package to exist; the workflow then only tags it.
 - **The library README is its examples.** Each guide in `packages/libopenlaser/README.md` is a file in `packages/libopenlaser/examples/`, typechecked and run by `test/examples.test.ts`, which also fails if the README's copy differs from the file. The examples ship in the npm package.
+
+## Material test
+
+- **A grid of layers, burned like any job.** The Material test tool (tool rail) adds one fill layer per square, power stepping down the rows and speed across the columns, plus a "Test labels" line layer. Framing, preview, time estimate, pre-flight and Stop all work as usual, and any square's layer can be tweaked before burning. Defaults: 4 × 4, 15–30 % at 2000–5000 mm/min, 10 mm squares, 2 mm gaps, 0.1 mm interval.
+- **Labels use a built-in single-stroke font** (`project/stroke-label.ts`: digits, `.` and `%`), so they need no font loading, are ready in the same step as the squares and burn as quick thin lines. Power reads in %, speed in the machine's unit (mm/s on CO₂ profiles).
+- **Placement:** centred on the work area and upright on screen for every origin corner; a grid bigger than the bed cannot be added.

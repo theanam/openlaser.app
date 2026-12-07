@@ -35,6 +35,7 @@ export const NOTABLE_FEATURES = [
   'shape-tools',
   'shape-library',
   'outline-tool',
+  'material-test',
   'text-tool',
   'google-fonts',
   'local-fonts',
