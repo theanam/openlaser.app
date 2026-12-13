@@ -3,6 +3,7 @@
  * A camera looking at the bed from an angle sees it as a general quadrilateral; four point pairs
  * fix the map exactly.
  */
+import { solveLinear } from './linalg';
 import type { Vec2 } from './types';
 
 /** Row-major 3 × 3 matrix [h0 … h8]: x' = (h0·x + h1·y + h2) / w, y' = (h3·x + h4·y + h5) / w, w = h6·x + h7·y + h8. */
@@ -51,7 +52,7 @@ export function homographyFromPoints(from: readonly Vec2[], to: readonly Vec2[])
     rows.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
     rows.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
   }
-  const solution = solve(rows);
+  const solution = solveLinear(rows);
   if (!solution) return null;
   const h = [...solution, 1] as Homography;
   return h.every(Number.isFinite) ? h : null;
@@ -63,21 +64,10 @@ function normalize(h: Homography): Homography {
   return Math.abs(s) > 1e-12 ? (h.map((v) => v / s) as Homography) : h;
 }
 
-/** Gaussian elimination with partial pivoting on an n × (n + 1) augmented matrix. */
-function solve(rows: number[][]): number[] | null {
-  const n = rows.length;
-  const m = rows.map((r) => [...r]);
-  for (let col = 0; col < n; col++) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r++) if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
-    if (Math.abs(m[pivot][col]) < 1e-10) return null;
-    [m[col], m[pivot]] = [m[pivot], m[col]];
-    for (let r = 0; r < n; r++) {
-      if (r === col) continue;
-      const factor = m[r][col] / m[col][col];
-      if (factor === 0) continue;
-      for (let c = col; c <= n; c++) m[r][c] -= factor * m[col][c];
-    }
-  }
-  return m.map((r, k) => r[n] / r[k]);
+/** a · b: applying the result equals applying b first, then a. */
+export function multiplyHomography(a: Homography, b: Homography): Homography {
+  const out = new Array<number>(9).fill(0);
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) out[r * 3 + c] += a[r * 3 + k] * b[k * 3 + c];
+  return out as Homography;
 }

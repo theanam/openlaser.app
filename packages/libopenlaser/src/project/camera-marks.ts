@@ -19,6 +19,11 @@ export interface CameraMarksOptions {
   size: number;
   /** mm, width of the cross's bars, burned as parallel lines so a camera can see them. */
   thickness: number;
+  /**
+   * Marks along each side: 2 for the four corners only, more for a grid that also measures the
+   * lens's distortion (5 gives 25 marks).
+   */
+  grid: number;
   /** Percent. */
   power: number;
   /** mm/min. */
@@ -29,6 +34,7 @@ export const DEFAULT_CAMERA_MARKS: Readonly<CameraMarksOptions> = Object.freeze(
   inset: 0.12,
   size: 24,
   thickness: 1.2,
+  grid: 2,
   power: 20,
   speed: 1000,
 });
@@ -36,7 +42,7 @@ export const DEFAULT_CAMERA_MARKS: Readonly<CameraMarksOptions> = Object.freeze(
 export interface CameraMarks {
   layer: Layer;
   object: VectorObject;
-  /** Bed positions of the crosses in mm, numbered 1–4 clockwise from the top-left as drawn. */
+  /** Bed positions of the crosses in mm: 1–4 clockwise from the top-left as drawn, then any grid marks. */
   points: Vec2[];
 }
 
@@ -44,15 +50,28 @@ export interface CameraMarks {
  * Object-space centres (Y-up, (0,0)–(width,height)), clockwise from the top-left as drawn:
  * 1 top-left, 2 top-right, 3 bottom-right, 4 bottom-left.
  */
-export function cameraMarkCentres(width: number, height: number, inset: number): Vec2[] {
+export function cameraMarkCentres(width: number, height: number, inset: number, grid = 2): Vec2[] {
   const dx = width * inset;
   const dy = height * inset;
-  return [
+  const corners = [
     { x: dx, y: height - dy },
     { x: width - dx, y: height - dy },
     { x: width - dx, y: dy },
     { x: dx, y: dy },
   ];
+  const n = Math.max(2, Math.round(grid));
+  const inner: Vec2[] = [];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      if ((i === 0 || i === n - 1) && (j === 0 || j === n - 1)) continue;
+      inner.push({
+        x: dx + (i * (width - 2 * dx)) / (n - 1),
+        y: height - dy - (j * (height - 2 * dy)) / (n - 1),
+      });
+    }
+  }
+  // Corners first, so marks 1–4 are always the numbered ones; then the grid row by row from the top.
+  return [...corners, ...inner];
 }
 
 /** Spacing of the parallel lines that make up a bold bar, mm. */
@@ -110,9 +129,11 @@ export function cameraMarks(
   const o = { ...DEFAULT_CAMERA_MARKS, ...options };
   const place = config.place ?? [1, 0, 0, 1, 0, 0];
   const id = config.id ?? makeId;
-  const centres = cameraMarkCentres(width, height, Math.min(Math.max(o.inset, 0.02), 0.45));
+  const centres = cameraMarkCentres(width, height, Math.min(Math.max(o.inset, 0.02), 0.45), o.grid);
   const label = o.size / 2.5;
   const paths = centres.flatMap((c, k) => {
+    // Only the corners carry numbers; the grid's other marks are found automatically.
+    if (k >= 4) return cross(c, o.size, o.thickness);
     const text = String(k + 1);
     // Numbers sit above the cross, outside the ring, on the side towards the middle of the bed.
     const inward = c.x < width / 2;
@@ -146,14 +167,14 @@ export function cameraMarks(
 }
 
 /**
- * Bed positions of the four crosses in a marks object, wherever it was moved or scaled to, in
- * mark order. Null when the object does not hold four crosses.
+ * Bed positions of the crosses in a marks object (four, or a whole grid), wherever it was moved or
+ * scaled to, in mark order. Null when the object holds fewer than four.
  */
 export function cameraMarkPointsOf(object: Pick<VectorObject, 'paths' | 'transform'>): Vec2[] | null {
   const ends = (p: PathData): [Vec2, Vec2] | null =>
     !p.closed && p.segments.length === 1 && p.segments[0].type === 'L' ? [p.start, p.segments[0].to] : null;
   const centres: Vec2[] = [];
-  for (let k = 0; k + 1 < object.paths.length && centres.length < 4; k++) {
+  for (let k = 0; k + 1 < object.paths.length; k++) {
     const h = ends(object.paths[k]);
     const v = ends(object.paths[k + 1]);
     if (!h || !v || h[0].y !== h[1].y || v[0].x !== v[1].x) continue;
@@ -162,5 +183,5 @@ export function cameraMarkPointsOf(object: Pick<VectorObject, 'paths' | 'transfo
     centres.push(c);
     k++;
   }
-  return centres.length === 4 ? centres.map((c) => apply(object.transform, c)) : null;
+  return centres.length >= 4 ? centres.map((c) => apply(object.transform, c)) : null;
 }

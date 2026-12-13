@@ -8,3 +8,4 @@ export * from './polygon';
 export * from './clipper';
 export * from './homography';
 export * from './hull';
+export * from './lens';

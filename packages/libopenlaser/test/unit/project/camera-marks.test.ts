@@ -83,3 +83,24 @@ describe('camera mark points of a placed object', () => {
     expect(cameraMarkPointsOf({ ...marks.object, paths: marks.object.paths.slice(0, 5) })).toBeNull();
   });
 });
+
+describe('lens grid marks', () => {
+  it('puts the numbered corners first, then the rest of the grid row by row', () => {
+    const c = cameraMarkCentres(400, 400, 0.1, 3);
+    expect(c).toHaveLength(9);
+    expect(c.slice(0, 4)).toEqual(cameraMarkCentres(400, 400, 0.1));
+    expect(c.slice(4)).toEqual([
+      { x: 200, y: 360 },
+      { x: 40, y: 200 },
+      { x: 200, y: 200 },
+      { x: 360, y: 200 },
+      { x: 200, y: 40 },
+    ]);
+  });
+
+  it('finds every cross of a 5 × 5 grid again', () => {
+    const marks = cameraMarks(400, 400, { grid: 5 }, { id });
+    expect(marks.points).toHaveLength(25);
+    expect(cameraMarkPointsOf(marks.object)).toEqual(marks.points);
+  });
+});
