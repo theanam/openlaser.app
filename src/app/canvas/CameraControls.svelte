@@ -7,7 +7,7 @@
   import Toggle from '$lib/ui/Toggle.svelte';
   import { toast } from '$lib/ui/toasts.svelte';
   import { fitsFrame } from '../lib/camera-calibration';
-  import { addCameraMarks } from '../camera-marks';
+  import { addCameraMarks, LENS_GRID } from '../camera-marks';
   import { camera } from '../state/camera.svelte';
   import { editor } from '../state/editor.svelte';
   import { parkHead } from '../camera-marks';
@@ -27,8 +27,8 @@
   );
   const designing = $derived(editor.view === 'design' && editor.project !== null && editor.gcode === null);
 
-  function addMarks() {
-    if (!addCameraMarks()) return;
+  function addMarks(grid: boolean) {
+    if (!addCameraMarks(grid ? LENS_GRID : {})) return;
     open = false;
     toast.success('Marks added. Move or shrink them to clear the camera, frame, burn, then align.');
   }
@@ -125,8 +125,16 @@
               type="button"
               class="btn"
               disabled={!designing}
-              onclick={addMarks}
+              onclick={() => addMarks(false)}
               data-testid="camera-add-marks">Add marks</button
+            >
+            <button
+              type="button"
+              class="btn"
+              disabled={!designing}
+              title="25 marks across the bed, so Align also straightens the lens's bend"
+              onclick={() => addMarks(true)}
+              data-testid="camera-add-grid">Lens grid</button
             >
             <button type="button" class="btn start" onclick={align} data-testid="camera-align"
               ><Crosshair size={14} />Align</button

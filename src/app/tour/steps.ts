@@ -236,7 +236,10 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: OctagonX, text: 'Esc stops the job instantly' },
       { icon: Ghost, text: 'A faint ghost shows where a job from a user or current origin burns' },
       { icon: Layers, text: 'The layer being burned lights up in the Layers panel' },
-      { icon: Camera, text: 'A USB camera shows the material on the bed, lined up with four burned marks' },
+      {
+        icon: Camera,
+        text: 'A USB camera shows the bed, lined up with burned marks and lens-corrected',
+      },
       { icon: ScanSearch, text: 'Batch: the camera finds each item and places a copy of the design on it' },
     ],
     features: [

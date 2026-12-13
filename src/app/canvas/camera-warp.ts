@@ -1,13 +1,13 @@
 /**
  * Straightens the camera image onto the bed with WebGL: each pixel of a bed-sized texture looks up
- * its spot in the camera frame through the alignment's perspective map. Canvas 2D only does affine
+ * its spot in the camera frame through the alignment's perspective map and lens distortion. Canvas 2D only does affine
  * transforms, so the perspective step happens here and the scene draws the result like an image.
  *
  * Output pixel (column c, row r) covers bed (c, r) / pxPerMm, so row 0 is bed y = 0. Drawn through
  * the bed → screen transform it lands the right way up on every origin corner.
  */
-import { applyHomography } from 'libopenlaser/geometry';
-import type { Homography, Vec2 } from 'libopenlaser/geometry';
+import { lensScale, lensToFrame } from 'libopenlaser/geometry';
+import type { LensModel, Vec2 } from 'libopenlaser/geometry';
 
 /** Grid cells per side for the Canvas 2D fallback; each cell is two affine-mapped triangles. */
 const MESH = 16;
@@ -34,16 +34,21 @@ void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D frame;
-uniform mat3 bedToImage;
+uniform mat3 bedToLens;
+uniform vec2 k;
+uniform vec2 lensScale;
 uniform vec2 outSize;
 uniform float pxPerMm;
 out vec4 color;
 void main() {
   // Row 0 of the output (its top as read back) is bed y = 0.
   vec2 bed = vec2(gl_FragCoord.x, outSize.y - gl_FragCoord.y) / pxPerMm;
-  vec3 p = bedToImage * vec3(bed, 1.0);
+  vec3 p = bedToLens * vec3(bed, 1.0);
   if (p.z <= 0.0) { color = vec4(0.0); return; }
-  vec2 uv = p.xy / p.z;
+  vec2 lens = p.xy / p.z;
+  float r2 = dot(lens, lens);
+  lens *= 1.0 + k.x * r2 + k.y * r2 * r2;
+  vec2 uv = lens / (2.0 * lensScale) + 0.5;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { color = vec4(0.0); return; }
   color = texture(frame, uv);
 }`;
@@ -76,12 +81,12 @@ export class CameraWarp {
   /** Renders the current frame; false when nothing can draw or the frame is not ready. */
   render(
     source: CanvasImageSource & TexImageSource,
-    bedToImage: Homography,
+    model: LensModel,
     bedWidth: number,
     bedHeight: number,
     frame: { width: number; height: number },
   ): boolean {
-    if (this.ctx2d) return this.renderMesh(this.ctx2d, source, bedToImage, bedWidth, bedHeight, frame);
+    if (this.ctx2d) return this.renderMesh(this.ctx2d, source, model, bedWidth, bedHeight, frame);
     const gl = this.gl;
     if (!gl || !this.program) return false;
     const { width, height, pxPerMm } = warpSize(bedWidth, bedHeight);
@@ -95,9 +100,10 @@ export class CameraWarp {
       return false;
     }
     gl.useProgram(this.program);
-    const h = bedToImage;
+    const h = model.h;
+    const scale = lensScale(frame.width / frame.height);
     // Column-major for GLSL.
-    gl.uniformMatrix3fv(this.uniform('bedToImage'), false, [
+    gl.uniformMatrix3fv(this.uniform('bedToLens'), false, [
       h[0],
       h[3],
       h[6],
@@ -108,6 +114,8 @@ export class CameraWarp {
       h[5],
       h[8],
     ]);
+    gl.uniform2f(this.uniform('k'), model.k1, model.k2);
+    gl.uniform2f(this.uniform('lensScale'), scale.sx, scale.sy);
     gl.uniform2f(this.uniform('outSize'), width, height);
     gl.uniform1f(this.uniform('pxPerMm'), pxPerMm);
     gl.uniform1i(this.uniform('frame'), 0);
@@ -121,7 +129,7 @@ export class CameraWarp {
   private renderMesh(
     ctx: CanvasRenderingContext2D,
     source: CanvasImageSource,
-    bedToImage: Homography,
+    model: LensModel,
     bedWidth: number,
     bedHeight: number,
     frame: { width: number; height: number },
@@ -143,7 +151,7 @@ export class CameraWarp {
       img.push([]);
       for (let i = 0; i <= MESH; i++) {
         const bed = { x: (bedWidth * i) / MESH, y: (bedHeight * j) / MESH };
-        const uv = applyHomography(bedToImage, bed);
+        const uv = lensToFrame(model, frame.width / frame.height, bed);
         out[j].push({ x: bed.x * pxPerMm, y: bed.y * pxPerMm });
         img[j].push({ x: uv.x * frame.width, y: uv.y * frame.height });
       }

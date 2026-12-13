@@ -98,3 +98,35 @@ test('batch: places a copy of the design on each item the camera finds', async (
   await menu.getByTestId('camera-place').click();
   await expect(page.getByText(/Placed on \d+ items?/)).toBeVisible();
 });
+
+test('lens grid: finds the other marks from the four corners and saves them with the alignment', async ({
+  page,
+}) => {
+  await newProject(page);
+  await page.getByTestId('camera-button').click();
+  const menu = page.getByTestId('camera-menu');
+  await menu.getByTestId('camera-on').click();
+  await menu.getByTestId('camera-add-grid').click();
+  await expect(page.getByTestId('layer-row').filter({ hasText: 'Camera marks' })).toHaveCount(1);
+
+  await page.getByTestId('camera-button').click();
+  await page.getByTestId('camera-menu').getByTestId('camera-align').click();
+  const dialog = page.getByTestId('camera-align-dialog');
+  await expect(dialog.getByTestId('camera-grid-hint')).toBeVisible();
+  await dialog.getByTestId('camera-find-marks').click();
+  const dots = dialog.getByTestId('camera-grid-point');
+  await expect(dots).toHaveCount(21);
+
+  // Placing a dot by hand counts it in.
+  const hollow = dialog.locator('.dot.hollow');
+  if ((await hollow.count()) > 0) await hollow.first().press('ArrowRight');
+  const kept = 4 + (await dots.count()) - (await hollow.count());
+  await dialog.getByTestId('camera-align-save').click();
+  await expect(dialog).toBeHidden();
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('openlaser.camera.v1') ?? '{}'));
+  const saved = Object.values(stored.calibrations)[0] as { image: unknown[]; bed: unknown[] };
+  expect(saved.image).toHaveLength(kept);
+  expect(saved.bed).toHaveLength(kept);
+  expect(kept).toBeGreaterThan(4);
+});

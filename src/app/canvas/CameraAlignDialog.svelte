@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import { toast } from '$lib/ui/toasts.svelte';
   import type { Vec2 } from 'libopenlaser/geometry';
-  import { DEFAULT_IMAGE_POINTS, fitsFrame, isConvexQuad } from '../lib/camera-calibration';
+  import { cameraFit, DEFAULT_IMAGE_POINTS, fitsFrame, isConvexQuad } from '../lib/camera-calibration';
+  import { findGridMarks } from '../lib/camera-grid';
+  import { toGray } from '../lib/camera-refine';
   import { cameraMarkPoints, parkHead } from '../camera-marks';
   import { machine } from '../state/machine.svelte';
   import { camera } from '../state/camera.svelte';
@@ -10,12 +13,15 @@
 
   /**
    * Lines the camera up with the bed: a still of the burned marks, with four numbered points to
-   * drag onto the crosses. A loupe magnifies the spot under the point being dragged.
+   * drag onto the crosses. A loupe magnifies the spot under the point being dragged. With a lens grid
+   * burned, the other marks are then found in the still and fitted along with the corners.
    */
   let { open = $bindable() }: { open: boolean } = $props();
 
   const LOUPE = 160;
   const ZOOM = 4;
+  /** mm: how far from where the corners predict it a grid mark is looked for. */
+  const REACH = 16;
 
   let still = $state<HTMLCanvasElement | null>(null);
   let loupe = $state<HTMLCanvasElement | null>(null);
@@ -23,11 +29,17 @@
   let points = $state<Vec2[]>([...DEFAULT_IMAGE_POINTS]);
   let dragging = $state<number | null>(null);
   let size = $state<{ width: number; height: number } | null>(null);
+  /** Bed positions of the marks in the design, corners first. */
+  let marks = $state<Vec2[]>([]);
+  /** For each grid mark after the corners: found in the still, or placed by hand. */
+  let found = $state<boolean[]>([]);
 
   const valid = $derived(isConvexQuad(points));
+  const corners = $derived(points.slice(0, 4));
+  const grid = $derived(marks.length > 4);
 
   $effect(() => {
-    if (open && still) capture(true);
+    if (open && still) untrack(() => capture(true));
   });
 
   /** Copies the current frame. On opening, starts from the saved alignment when it fits. */
@@ -40,12 +52,33 @@
     still.getContext('2d')?.drawImage(video, 0, 0, width, height);
     size = { width, height };
     if (first) {
+      marks = cameraMarkPoints();
       const saved = camera.calibration(profiles.active.id);
-      points =
-        saved && fitsFrame(saved, width, height)
-          ? saved.image.map((p) => ({ ...p }))
-          : [...DEFAULT_IMAGE_POINTS];
+      const usable = saved && fitsFrame(saved, width, height) ? saved : null;
+      const all = usable?.image.length === marks.length;
+      const start = usable
+        ? usable.image.slice(0, all ? undefined : 4).map((p) => ({ ...p }))
+        : [...DEFAULT_IMAGE_POINTS];
+      points = start;
+      found = start.slice(4).map(() => true);
     }
+  }
+
+  /** Looks for the grid's other marks where the four corners say they should be. */
+  function findMarks() {
+    const ctx = still?.getContext('2d', { willReadFrequently: true });
+    if (!ctx || !size || !valid) return;
+    const rgba = ctx.getImageData(0, 0, size.width, size.height).data;
+    const result = findGridMarks(toGray(rgba, size.width, size.height), corners, marks, REACH);
+    if (!result) return;
+    points = [...corners, ...result.points];
+    found = result.found;
+    const n = found.filter(Boolean).length;
+    if (n === found.length) toast.success(`Found all ${n} marks`);
+    else
+      toast.info(
+        `Found ${n} of ${found.length} marks. Drag the hollow ones onto their crosses, or leave them out.`,
+      );
   }
 
   function toImage(e: PointerEvent): Vec2 {
@@ -65,6 +98,7 @@
   function move(e: PointerEvent) {
     if (dragging === null) return;
     points[dragging] = toImage(e);
+    if (dragging >= 4) found[dragging - 4] = true;
     drawLoupe();
   }
 
@@ -81,6 +115,7 @@
     ];
     if (!d) return;
     e.preventDefault();
+    if (k >= 4) found[k - 4] = true;
     points[k] = {
       x: Math.min(Math.max(points[k].x + d[0], 0), 1),
       y: Math.min(Math.max(points[k].y + d[1], 0), 1),
@@ -117,12 +152,22 @@
 
   function save() {
     if (!size || !valid) return;
-    camera.setCalibration(profiles.active.id, {
-      image: points.map((p) => ({ ...p })),
-      bed: cameraMarkPoints(),
+    const use = points.map((_, k) => k < 4 || found[k - 4]);
+    const calibration = {
+      image: points.filter((_, k) => use[k]).map((p) => ({ ...p })),
+      bed: marks.slice(0, points.length).filter((_, k) => use[k]),
       aspect: size.width / size.height,
-    });
-    toast.success('Camera aligned');
+    };
+    const fit = cameraFit(calibration);
+    if (!fit) {
+      toast.error('These points do not make a usable alignment. Check the dots.');
+      return;
+    }
+    camera.setCalibration(profiles.active.id, calibration);
+    const error = `${fit.rmsMm.toFixed(1)} mm average error`;
+    if (calibration.image.length <= 4) toast.success('Camera aligned');
+    else if (fit.rmsMm <= 2) toast.success(`Camera aligned, ${error}`);
+    else toast.warning(`Camera aligned, ${error}. Check for a dot on the wrong cross.`);
     open = false;
   }
 </script>
@@ -149,12 +194,26 @@
     <canvas bind:this={still} class="still" data-testid="camera-still"></canvas>
     <svg class="marks" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       <polygon
-        points={points.map((p) => `${p.x},${p.y}`).join(' ')}
+        points={corners.map((p) => `${p.x},${p.y}`).join(' ')}
         class:bad={!valid}
         vector-effect="non-scaling-stroke"
       />
     </svg>
-    {#each points as p, k (k)}
+    {#each points.slice(4) as p, j (j)}
+      <button
+        type="button"
+        class="dot"
+        class:hollow={!found[j]}
+        class:active={dragging === j + 4}
+        style:left="{p.x * 100}%"
+        style:top="{p.y * 100}%"
+        aria-label="Grid mark {j + 5}"
+        onpointerdown={(e) => down(e, j + 4)}
+        onkeydown={(e) => key(e, j + 4)}
+        data-testid="camera-grid-point"
+      ></button>
+    {/each}
+    {#each corners as p, k (k)}
       <button
         type="button"
         class="point"
@@ -180,6 +239,12 @@
     <p class="warn" data-testid="camera-align-invalid">
       Two points are swapped. Go round the crosses in order 1, 2, 3, 4.
     </p>
+  {:else if grid}
+    <p class="muted" data-testid="camera-grid-hint">
+      {points.length > 4
+        ? 'Hollow dots were not found and are left out unless you drag them.'
+        : 'Place 1 to 4, then find the other marks.'}
+    </p>
   {/if}
 
   {#snippet footer()}
@@ -194,6 +259,15 @@
       onclick={parkHead}
       data-testid="camera-align-park">Park head</button
     >
+    {#if grid}
+      <button
+        type="button"
+        class="btn"
+        disabled={!valid || !size}
+        onclick={findMarks}
+        data-testid="camera-find-marks">Find marks</button
+      >
+    {/if}
     <span class="spacer"></span>
     <button type="button" class="btn" onclick={() => (open = false)}>Cancel</button>
     <button
@@ -275,6 +349,25 @@
     background: var(--ol-beam);
   }
   .point.active {
+    cursor: grabbing;
+    border-color: var(--ol-signal);
+  }
+  .dot {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--ol-beam);
+    background: var(--ol-beam);
+    cursor: grab;
+  }
+  .dot.hollow {
+    background: transparent;
+    border-color: var(--ol-hold);
+  }
+  .dot.active {
     cursor: grabbing;
     border-color: var(--ol-signal);
   }

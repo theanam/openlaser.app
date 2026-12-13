@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyHomography } from 'libopenlaser/geometry';
+import { lensToFrame } from 'libopenlaser/geometry';
 import {
-  bedToImage,
+  cameraFit,
+  cameraModel,
   DEFAULT_IMAGE_POINTS,
   fitsFrame,
-  imageToBed,
   isConvexQuad,
   parseCalibration,
   type CameraCalibration,
@@ -29,25 +29,35 @@ const calibration: CameraCalibration = {
 };
 
 describe('camera calibration', () => {
-  it('maps each mark on the bed to its spot in the frame, and back', () => {
-    const toImage = bedToImage(calibration)!;
-    const toBed = imageToBed(calibration)!;
+  it('maps each mark on the bed to its spot in the frame', () => {
+    const model = cameraModel(calibration)!;
     calibration.bed.forEach((b, k) => {
-      const i = applyHomography(toImage, b);
+      const i = lensToFrame(model, calibration.aspect, b);
       expect(i.x).toBeCloseTo(calibration.image[k].x, 6);
       expect(i.y).toBeCloseTo(calibration.image[k].y, 6);
-      const back = applyHomography(toBed, i);
-      expect(back.x).toBeCloseTo(b.x, 4);
-      expect(back.y).toBeCloseTo(b.y, 4);
     });
+    expect(cameraFit(calibration)!.rmsMm).toBeCloseTo(0, 6);
   });
 
   it('finds the bed centre inside the quad', () => {
-    const c = applyHomography(bedToImage(calibration)!, { x: 200, y: 200 });
+    const c = lensToFrame(cameraModel(calibration)!, calibration.aspect, { x: 200, y: 200 });
     expect(c.x).toBeGreaterThan(0.4);
     expect(c.x).toBeLessThan(0.6);
     expect(c.y).toBeGreaterThan(0.4);
     expect(c.y).toBeLessThan(0.6);
+  });
+
+  it('fits a grid of marks seen through a bent lens', () => {
+    const truth = { ...cameraModel(calibration)!, k1: -0.08, k2: 0.01 };
+    const bed = [];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) bed.push({ x: 48 + c * 76, y: 352 - r * 76 });
+    const grid = { bed, image: bed.map((b) => lensToFrame(truth, 16 / 9, b)), aspect: 16 / 9 };
+    const fit = cameraFit(grid)!;
+    expect(fit.rmsMm).toBeLessThan(0.05);
+    const mid = lensToFrame(fit.model, 16 / 9, { x: 200, y: 200 });
+    const want = lensToFrame(truth, 16 / 9, { x: 200, y: 200 });
+    expect(mid.x).toBeCloseTo(want.x, 4);
+    expect(mid.y).toBeCloseTo(want.y, 4);
   });
 
   it('spots swapped points', () => {

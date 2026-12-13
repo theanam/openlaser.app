@@ -1,6 +1,6 @@
 /** Draws the live camera image on the bed, under the grid and the design. */
-import type { Homography } from 'libopenlaser/geometry';
-import { bedToImage, fitsFrame } from '../lib/camera-calibration';
+import type { LensModel } from 'libopenlaser/geometry';
+import { cameraModel, fitsFrame } from '../lib/camera-calibration';
 import type { BedRaster } from '../lib/camera-items';
 import { camera } from '../state/camera.svelte';
 import { profiles } from '../state/profiles.svelte';
@@ -13,12 +13,12 @@ const SNAPSHOT_PX_PER_MM = 2;
 let warp: CameraWarp | null = null;
 let snapWarp: CameraWarp | null = null;
 
-/** The profile's perspective map when the camera is on and aligned for this frame shape. */
-function liveMap(): Homography | null {
+/** The profile's camera model when the camera is on and aligned for this frame shape. */
+function liveMap(): LensModel | null {
   if (camera.status !== 'on' || !camera.size) return null;
   const calibration = camera.calibration(profiles.active.id);
   if (!calibration || !fitsFrame(calibration, camera.size.width, camera.size.height)) return null;
-  return bedToImage(calibration);
+  return cameraModel(calibration);
 }
 
 /** Paints the straightened camera image over the bed rectangle; does nothing until it is aligned. */
