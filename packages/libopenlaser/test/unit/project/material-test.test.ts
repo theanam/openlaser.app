@@ -67,6 +67,7 @@ describe('materialTest', () => {
     expect(labels.mode).toBe('line');
     expect(test.objects).toHaveLength(17);
     expect(test.objects.every((o, i) => o.layerId === test.layers[i].id)).toBe(true);
+    expect(test.layers.every((l) => l.testGrid)).toBe(true);
   });
 
   it('lays squares out row by row, power down and speed across, inside the reported size', () => {

@@ -51,6 +51,8 @@ export interface Layer {
   laserSourceId?: Id;
   /** The material preset the settings came from (see `project/materials`), until they are edited. */
   materialId?: string;
+  /** Made by the material test grid: it goes when deleting objects leaves it empty. */
+  testGrid?: true;
   line?: LineSettings;
   fill?: FillSettings;
   image?: ImageSettings;
