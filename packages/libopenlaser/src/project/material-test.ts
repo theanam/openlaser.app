@@ -181,6 +181,7 @@ export function materialTest(
         speed,
         passes: o.passes,
         fill: { ...DEFAULT_FILL_SETTINGS, interval: o.interval },
+        testGrid: true,
       });
       layers.push(layer);
       const x = left + c * pitch;
@@ -198,6 +199,7 @@ export function materialTest(
       name: MATERIAL_TEST_LABEL_LAYER,
       power: o.labelPower,
       speed: o.labelSpeed,
+      testGrid: true,
     });
     layers.push(labels);
     const paths = [

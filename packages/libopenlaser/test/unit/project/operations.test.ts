@@ -129,6 +129,18 @@ describe('layers persist', () => {
     expect(p.layers.map((l) => l.id)).toEqual(['a', 'b']);
   });
 
+  it('removes material test layers that deleting objects leaves empty', () => {
+    let p = base();
+    p = addLayer(p, { ...layer('t1'), testGrid: true });
+    p = addLayer(p, { ...layer('t2'), testGrid: true });
+    p = addLayer(p, { ...layer('t3'), testGrid: true });
+    p = addObjects(p, [rect('s1', 't1'), rect('s2', 't2'), rect('mine', 't2'), rect('s3', 't3')]);
+    p = removeObjects(p, new Set(['s1', 's2', 'r1']));
+    // t2 still holds the user's own object and t3 was not touched; 'a' is a normal layer.
+    expect(p.layers.map((l) => l.id)).toEqual(['a', 'b', 't2', 't3']);
+    expect(removeObjects(p, new Set(['mine', 's3'])).layers.map((l) => l.id)).toEqual(['a', 'b']);
+  });
+
   it("moves a deleted layer's objects to the chosen layer", () => {
     const p = removeLayer(base(), 'a', 'b');
     expect(p.layers.map((l) => l.id)).toEqual(['b']);

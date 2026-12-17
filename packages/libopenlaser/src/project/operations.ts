@@ -57,8 +57,16 @@ export function addObjects(project: Project, objects: SceneObject[], assets: Ass
   return { ...project, objects: [...project.objects, ...objects], assets: nextAssets };
 }
 
+/**
+ * Removes objects. Material test layers they leave empty go with them; every other layer stays,
+ * even when empty.
+ */
 export function removeObjects(project: Project, ids: ReadonlySet<Id>): Project {
-  return removeUnusedAssets({ ...project, objects: project.objects.filter((o) => !ids.has(o.id)) });
+  const objects = project.objects.filter((o) => !ids.has(o.id));
+  const emptied = new Set(project.objects.filter((o) => ids.has(o.id)).map((o) => o.layerId));
+  for (const o of objects) emptied.delete(o.layerId);
+  const layers = project.layers.filter((l) => !(l.testGrid && emptied.has(l.id)));
+  return removeUnusedAssets({ ...project, layers, objects });
 }
 
 /** Fields any object kind may carry; callers pass the ones that fit the object they update. */

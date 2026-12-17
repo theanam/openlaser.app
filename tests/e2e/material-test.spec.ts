@@ -22,6 +22,18 @@ test('adds a labelled material test grid, one layer per square', async ({ page }
   await expect(page.getByTestId('layer-row').filter({ hasText: '22.5% 4000' })).toHaveCount(1);
 });
 
+test('deleting the grid removes its layers, and undo brings them back', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-material-test').click();
+  await page.getByTestId('material-test-menu').getByTestId('mt-apply').click();
+  await expect(page.getByTestId('layer-row')).toHaveCount(17);
+  await page.keyboard.press('Delete');
+  await expect(page.getByTestId('status-bar')).toContainText('0 objects');
+  await expect(page.getByTestId('layer-row')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('layer-row')).toHaveCount(17);
+});
+
 test('a test grid bigger than the bed cannot be added', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('tool-material-test').click();
