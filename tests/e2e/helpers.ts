@@ -44,3 +44,34 @@ export async function connectVirtual(page: Page): Promise<void> {
   }
   await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 10_000 });
 }
+
+/** Turns the fake camera on, aligns it with the default points and waits for it to show on the bed. */
+export async function alignCameraAndSeeIt(page: Page): Promise<void> {
+  await page.getByTestId('camera-button').click();
+  await page.getByTestId('camera-menu').getByTestId('camera-on').click();
+  await page.getByTestId('camera-menu').getByTestId('camera-align').click();
+  await page.getByTestId('camera-align-dialog').getByTestId('camera-align-save').click();
+  await page.keyboard.press('Escape');
+  // Chromium's fake camera is mostly green.
+  await expect
+    .poll(
+      async () => {
+        const [r, g, b] = await bedCentreColour(page);
+        return g > r + 40 && g > b + 40;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+}
+
+function bedCentreColour(page: Page): Promise<[number, number, number]> {
+  return page.getByTestId('bed-canvas').evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    // Averaged over a patch, so a grid line under the sample does not decide it.
+    const d = c.getContext('2d')!.getImageData(c.width / 2 - 10, c.height / 2 - 10, 20, 20).data;
+    const sum = [0, 0, 0];
+    for (let k = 0; k < d.length; k += 4) for (let ch = 0; ch < 3; ch++) sum[ch] += d[k + ch];
+    const n = d.length / 4;
+    return [sum[0] / n, sum[1] / n, sum[2] / n] as [number, number, number];
+  });
+}

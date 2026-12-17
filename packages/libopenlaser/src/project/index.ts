@@ -21,3 +21,4 @@ export * from './shapes';
 export * from './materials';
 export * from './material-test';
 export * from './stroke-label';
+export * from './camera-marks';

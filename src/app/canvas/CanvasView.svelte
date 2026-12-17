@@ -43,11 +43,15 @@
     type HandleId,
   } from './handles';
   import { ImageLooks } from './image-cache';
+  import { drawCamera } from './camera-layer';
+  import { camera } from '../state/camera.svelte';
+  import { profiles } from '../state/profiles.svelte';
   import { cursorFor, marqueeHits, shapeObject, type DrawnShape } from './tools';
   import { textOutlines } from '../state/text.svelte';
   import { ui } from '../state/ui.svelte';
   import TextEditOverlay from './TextEditOverlay.svelte';
   import BedWarning from './BedWarning.svelte';
+  import CameraControls from './CameraControls.svelte';
   import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte';
 
   let host: HTMLDivElement;
@@ -127,6 +131,7 @@
       guides,
     ];
     void [preview.result, preview.scrub, machine.headPosition, machine.jobOffset, hoverHandle, highlighted];
+    void [camera.status, camera.visible, camera.frozen, profiles.active.id];
     invalidate();
   });
 
@@ -142,7 +147,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palette = readPalette(el);
     bedColor = palette.bed;
-    drawBed(ctx, canvas.view, bed, palette, canvas.size);
+    drawBed(ctx, canvas.view, bed, palette, canvas.size, () => ctx && drawCamera(ctx, canvas.view, bed));
 
     const project = editor.project;
     const moves = editor.gcode?.moves ?? (editor.view === 'preview' ? preview.result?.moves : undefined);
@@ -491,7 +496,9 @@
     scheme.addEventListener('change', invalidate);
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', keyup);
+    const offCamera = camera.onFrame(invalidate);
     return () => {
+      offCamera();
       observer.disconnect();
       theme.disconnect();
       scheme.removeEventListener('change', invalidate);
@@ -554,6 +561,7 @@
     <button type="button" class="btn ghost small" onclick={() => canvas.fit(bed)}
       ><Maximize size={14} />Fit bed</button
     >
+    <ErrorBoundary name="Camera" compact><CameraControls /></ErrorBoundary>
   </div>
 </div>
 

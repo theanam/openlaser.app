@@ -504,6 +504,12 @@ class MachineController {
       editor.project?.jobSettings.origin === 'user-origin'
         ? (editor.project.jobSettings.userOrigin ?? { x: 0, y: 0 })
         : { x: 0, y: 0 };
+    await this.goTo(target);
+  }
+
+  /** Moves the head to a point (work coordinates, mm) with the laser off, at jog speed. */
+  async goTo(target: Vec2): Promise<void> {
+    if (!this.guard()) return;
     const feed = profiles.active.defaultJogSpeed;
     await this.sendManual(`$J=G90 G21 X${target.x.toFixed(3)} Y${target.y.toFixed(3)} F${Math.round(feed)}`);
   }

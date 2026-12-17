@@ -55,6 +55,7 @@ import Siren from '@lucide/svelte/icons/siren';
 import Undo2 from '@lucide/svelte/icons/undo-2';
 import RotateCw from '@lucide/svelte/icons/rotate-cw';
 import Zap from '@lucide/svelte/icons/zap';
+import Camera from '@lucide/svelte/icons/camera';
 import type { FeatureId } from '../features';
 
 export type TourArt =
@@ -235,8 +236,23 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: OctagonX, text: 'Esc stops the job instantly' },
       { icon: Ghost, text: 'A faint ghost shows where a job from a user or current origin burns' },
       { icon: Layers, text: 'The layer being burned lights up in the Layers panel' },
+      {
+        icon: Camera,
+        text: 'A USB camera shows the bed, lined up with burned marks and lens-corrected',
+      },
+      { icon: ScanSearch, text: 'Batch: the camera finds each item and places a copy of the design on it' },
     ],
-    features: ['framing', 'frame-loop', 'job-control', 'job-ghost', 'burning-layer', 'overrides', 'stop-esc'],
+    features: [
+      'framing',
+      'frame-loop',
+      'job-control',
+      'job-ghost',
+      'burning-layer',
+      'overrides',
+      'stop-esc',
+      'bed-camera',
+      'camera-batch',
+    ],
   },
   {
     id: 'machine',

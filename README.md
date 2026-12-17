@@ -32,6 +32,7 @@ openlaser designs, previews and runs jobs on GRBL laser engravers and cutters. O
 - **Text in any Google Font**, an installed system font or your own TTF, OTF or WOFF files, picked from a searchable list with live previews and burned as clean vector outlines. Bangla, Devanagari, Arabic and other scripts are shaped with HarfBuzz.
 - **Outline tool** that draws one cut line around a selection at any offset: a logo and its key-ring hole get a single outline.
 - **Material test grid** that burns labelled squares across a range of power and speed (or LaserPecker depth) to find the right settings for a new material.
+- **Bed camera**: any USB camera (such as the AtomStack AC2) shows the material under your design, straightened and lined up with burned marks (a 25-mark grid also corrects the lens's bend). Batch mode finds each item on the bed and places a copy of the design on it.
 - **Shape library** with stars, gears, arrows, hearts, callouts and more, each with adjustable parameters, plus rectangle, ellipse and measure tools.
 - **Exact placement** with X, Y, W, H and angle fields, a 9-point anchor, and smart guides that snap dragged art to other objects and the bed.
 - **Preview** every burn and travel move, scrub through the job, and see a time estimate.

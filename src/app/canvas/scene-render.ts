@@ -78,6 +78,8 @@ export function drawBed(
   bed: BedFrame,
   palette: Palette,
   size: { width: number; height: number },
+  /** Paints between the bed and its grid (the camera image). */
+  under?: () => void,
 ): void {
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, size.width, size.height);
@@ -89,6 +91,7 @@ export function drawBed(
   const h = Math.abs(b.y - a.y);
   ctx.fillStyle = palette.bed;
   ctx.fillRect(x0, y0, w, h);
+  under?.();
 
   const drawGrid = (step: number, color: string) => {
     if (step * view.zoom < 6) return;
