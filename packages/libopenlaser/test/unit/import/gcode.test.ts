@@ -86,6 +86,15 @@ describe('parseGcode', () => {
     expect(circle.bounds?.maxY).toBeCloseTo(10, 3);
   });
 
+  it('draws a full circle written with only I/J', () => {
+    const circle = parseGcode('M3 S500\nG0 X10 Y10\nG2 I5 J0 F600');
+    expect(circle).toEqual(parseGcode('M3 S500\nG0 X10 Y10\nG2 X10 Y10 I5 J0 F600'));
+    expect(circle.burnBounds?.minX).toBeCloseTo(10, 1);
+    expect(circle.burnBounds?.maxX).toBeCloseTo(20, 1);
+    expect(circle.burnBounds?.minY).toBeCloseTo(5, 1);
+    expect(circle.burnBounds?.maxY).toBeCloseTo(15, 1);
+  });
+
   it('supports the R form, with negative R for the long way round', () => {
     const short = parseGcode('G2 X10 Y0 R5', { arcTolerance: 0.01 });
     // Semicircle above the chord (clockwise from (0,0) to (10,0) with the center at (5,0)).

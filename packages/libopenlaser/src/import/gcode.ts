@@ -51,6 +51,8 @@ interface LineWords {
   hasI: boolean;
   hasJ: boolean;
   hasR: boolean;
+  /** G2 or G3 is written on the line. */
+  hasArcWord: boolean;
   /** G4, G10, G28, G30, G38, G92: axis words are parameters, not a move in the plane. */
   axesAreParameters: boolean;
   number: NumberSlot;
@@ -88,6 +90,7 @@ export function parseGcode(text: string, options: ParseGcodeOptions = {}): MoveL
     hasI: false,
     hasJ: false,
     hasR: false,
+    hasArcWord: false,
     axesAreParameters: false,
     number: { value: NaN },
   };
@@ -109,7 +112,7 @@ export function parseGcode(text: string, options: ParseGcodeOptions = {}): MoveL
 /** Reads one line's words into `words` and updates modal state. Returns true when it may move. */
 function parseLine(text: string, start: number, end: number, state: ModalState, words: LineWords): boolean {
   words.hasX = words.hasY = words.hasI = words.hasJ = words.hasR = false;
-  words.axesAreParameters = false;
+  words.hasArcWord = words.axesAreParameters = false;
   let k = start;
   while (k < end && isSpace(text.charCodeAt(k))) k++;
   const first = text.charCodeAt(k);
@@ -132,7 +135,8 @@ function parseLine(text: string, start: number, end: number, state: ModalState, 
     if (Number.isNaN(words.number.value)) continue;
     applyWord(letter, words.number.value, state, words);
   }
-  return words.hasX || words.hasY;
+  // grblHAL (since build 20260525) runs `G2 I5` as a full circle from here. Without the G word it rejects the line.
+  return words.hasX || words.hasY || (words.hasArcWord && (words.hasI || words.hasJ));
 }
 
 function applyWord(letter: number, value: number, state: ModalState, words: LineWords): void {
@@ -179,6 +183,7 @@ function applyGWord(code: number, state: ModalState, words: LineWords): void {
     case 20:
     case 30:
       state.motion = code / 10;
+      words.hasArcWord = code >= 20;
       break;
     case 800:
       state.motion = -1;
