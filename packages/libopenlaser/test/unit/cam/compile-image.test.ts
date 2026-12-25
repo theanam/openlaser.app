@@ -29,6 +29,15 @@ describe('compileJob with image layers', () => {
     expect(plan.warnings.map((w) => w.code)).toEqual(['rotated-image']);
   });
 
+  it('anchors a user origin on the image box, keeping its blank margins', () => {
+    // The stub burns at x 10–14, y 10 of a 20 × 20 image: the bottom-left 10 mm are blank.
+    const img = imageObject('i', 'img', 'asset', 20, 20);
+    const p = project([imageLayer], [img], { origin: 'user-origin', anchor: 'bl', userOrigin: { x: 50, y: 60 } });
+    const plan = compileJob(compileInput(p, { assets: new Map([['asset', source]]) }));
+    expect(plan.offset).toEqual({ x: 50, y: 60 });
+    expect(plan.bounds).toEqual({ minX: 60, minY: 70, maxX: 64, maxY: 70 });
+  });
+
   it('warns when the asset is missing', () => {
     const plan = compileJob(compileInput(project([imageLayer], [imageObject('i', 'img', 'gone', 10, 10)])));
     expect(plan.warnings.map((w) => w.code)).toEqual(['missing-asset', 'empty-job']);
