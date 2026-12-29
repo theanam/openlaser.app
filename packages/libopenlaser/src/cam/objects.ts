@@ -31,12 +31,24 @@ export function objectBounds(object: SceneObject, tolerance = DEFAULT_TOLERANCE)
   }
 }
 
-/** Bounds of every object that would be part of the job (design space, before origin handling). */
+/**
+ * The part of an object its layer can burn, following layerToolpath: images burn on image layers
+ * only, vectors and text on line and fill layers, and a fill ignores open paths.
+ */
+function burnablePart(object: SceneObject, layer: Layer): SceneObject | null {
+  if ((object.kind === 'image') !== (layer.mode === 'image')) return null;
+  if (object.kind === 'image' || layer.mode !== 'fill') return object;
+  return { ...object, paths: object.paths.filter((p) => p.closed) };
+}
+
+/** Bounds of every object that burns in the job, as drawn (design space, before origin handling). */
 export function jobBounds(project: Project, tolerance = DEFAULT_TOLERANCE): Rect | null {
   let bounds: Rect | null = null;
   for (const layer of outputLayers(project)) {
-    for (const object of layerJobObjects(project, layer))
-      bounds = unionRect(bounds, objectBounds(object, tolerance));
+    for (const object of layerJobObjects(project, layer)) {
+      const part = burnablePart(object, layer);
+      if (part) bounds = unionRect(bounds, objectBounds(part, tolerance));
+    }
   }
   return bounds;
 }

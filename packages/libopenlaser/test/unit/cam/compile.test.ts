@@ -67,6 +67,41 @@ describe('objectBounds / jobBounds', () => {
     );
     expect(jobBounds(p)).toEqual({ minX: 0, minY: 0, maxX: 10, maxY: 10 });
   });
+
+  it.each([
+    ['an image on a line layer', 'line', imageObject('x', 'a', 'asset', 20, 20)],
+    ['an image on a fill layer', 'fill', imageObject('x', 'a', 'asset', 20, 20)],
+    [
+      'an open path on a fill layer',
+      'fill',
+      vectorObject('x', 'a', [
+        polyPath(
+          [
+            [0, 0],
+            [20, 20],
+          ],
+          false,
+        ),
+      ]),
+    ],
+  ] as const)('leaves out %s, which never burns, so it does not move the origin', (_label, mode, extra) => {
+    const square = vectorObject('v', 'a', [rectPath(100, 100, 10, 10)]);
+    const origin = { origin: 'user-origin', anchor: 'bl', userOrigin: { x: 0, y: 0 } } as const;
+    const p = project([layer({ id: 'a', mode })], [square, extra], origin);
+    expect(jobBounds(p)).toEqual({ minX: 100, minY: 100, maxX: 110, maxY: 110 });
+    expect(compileJob(compileInput(p)).offset).toEqual({ x: -100, y: -100 });
+  });
+
+  it('leaves vectors on an image layer out', () => {
+    const p = project(
+      [layer({ id: 'a', mode: 'image' })],
+      [
+        imageObject('i', 'a', 'asset', 20, 20, translation(50, 50)),
+        vectorObject('v', 'a', [rectPath(0, 0, 10, 10)]),
+      ],
+    );
+    expect(jobBounds(p)).toEqual({ minX: 50, minY: 50, maxX: 70, maxY: 70 });
+  });
 });
 
 describe('compileJob', () => {
