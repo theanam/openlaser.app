@@ -1,10 +1,10 @@
 /** Project → LaserPecker job file and framing rectangle. Pure, so it runs in the CAM worker. */
 import type { CamWarning, CompileInput } from '../types';
-import { encodeRasterFile, type RasterFile } from './file';
+import { encodeRasterFile, type JobFile } from './file';
 import { rasterizeJob } from './raster';
 
 export interface LaserPeckerJob {
-  file: RasterFile | null;
+  file: JobFile | null;
   /** mm on the work area, top-left origin. */
   frame: { x: number; y: number; width: number; height: number } | null;
   layers: number;

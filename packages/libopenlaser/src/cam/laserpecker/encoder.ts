@@ -1,6 +1,7 @@
 /**
  * Project → LaserPecker job: one file per burn setting (laser, power, depth, passes), burned in turn
- * as one job, plus the framing rectangle and the accessory the job needs.
+ * as one job, plus the framing rectangle and the accessory the job needs. With vector lines, a
+ * setting's line layers get a G-code file of their own after its bitmap.
  */
 import { activeAccessory, layerSource, objectDiameter } from '../../project/accessories';
 import { depthFromSpeed } from '../../project/depth';
@@ -8,8 +9,9 @@ import type { Id, Layer, MachineProfile } from '../../project/types';
 import { DEFAULT_FILL_SETTINGS } from '../vector/fill';
 import type { JobEncoder } from '../encoders';
 import type { CamWarning } from '../types';
-import type { RasterFile } from './file';
+import type { JobFile } from './file';
 import { laserPeckerJob } from './job';
+import { encodeGcodeFile, vectorFrame, vectorizeJob } from './vector';
 
 export interface LaserPeckerEncodeOptions {
   dpi: number;
@@ -17,6 +19,8 @@ export interface LaserPeckerEncodeOptions {
   px: number;
   /** 1-bit packed image, for firmware that takes it. */
   packed: boolean;
+  /** Line layers go as G-code files (LP4, LP5); else they are scanned into the bitmap. */
+  vectorLines?: boolean;
 }
 
 export interface LaserPeckerFilePart {
@@ -28,7 +32,11 @@ export interface LaserPeckerFilePart {
   power: number;
   depth: number;
   passes: number;
-  file: RasterFile;
+  /** mm/s for a G-code file, which moves at exactly this; 0 on bitmaps, where depth decides. */
+  speed: number;
+  /** A G-code file (tag 0x20); else a bitmap. */
+  vector: boolean;
+  file: JobFile;
 }
 
 export interface LaserPeckerPayload {
@@ -78,13 +86,16 @@ function asRaster(layer: Layer, dpi: number): Layer {
   return { ...layer, passes: 1, fill, ...(layer.image ? { image: { ...layer.image, overscan: 0 } } : {}) };
 }
 
-/**
- * Why a line layer cannot cut on this protocol. An LP4 or LP5 can cut over USB, where it takes
- * G-code; vector files over Bluetooth are not worked out yet.
- */
+/** LP4 and LP5 take G-code files on LaserPecker's own protocol, so their lines can cut. */
+export function takesVectorLines(profile: Pick<MachineProfile, 'name'>): boolean {
+  return /\bLP[45]\b/.test(profile.name);
+}
+
+/** Why a line layer cannot cut when it goes into the bitmap. */
 export function lineLimit(profile: Pick<MachineProfile, 'name'>): string {
-  const gcodeOverUsb = /\bLP[45]\b/.test(profile.name);
-  return `Lines engrave as an image ${gcodeOverUsb ? 'over Bluetooth' : 'on this laser'}, scanned row by row, so they cannot cut.${gcodeOverUsb ? ' Connect over USB to cut.' : ''}`;
+  return takesVectorLines(profile)
+    ? 'Lines engrave as an image, scanned row by row, so they cannot cut. To cut, connect over USB or set Lines to Vector (experimental).'
+    : 'Lines engrave as an image on this laser, scanned row by row, so they cannot cut.';
 }
 
 export const laserPeckerEncoder: JobEncoder<LaserPeckerEncodeOptions, LaserPeckerPayload> = {
@@ -96,34 +107,59 @@ export const laserPeckerEncoder: JobEncoder<LaserPeckerEncodeOptions, LaserPecke
     let frame: Rect | null = null;
     let layers = 0;
     const warnings = new Map<string, CamWarning>();
-    // The protocol takes bitmaps only: a line layer is scanned row by row and cannot cut.
-    for (const l of project.layers.filter((x) => x.output && x.mode === 'line')) {
+    const vectors = options.vectorLines === true;
+    const isVector = (l: Layer) => vectors && l.mode === 'line';
+    // In the bitmap, a line layer is scanned row by row and cannot cut.
+    for (const l of project.layers.filter((x) => x.output && x.mode === 'line' && !isVector(x))) {
       const message = `${l.name}: ${lineLimit(profile)}`;
       warnings.set(message, { code: 'line-as-raster', message, blocking: false, layerId: l.id });
     }
+    // A setting with nothing to burn is not news while another one burns.
+    const empty: CamWarning[] = [];
+    const keep = (w: CamWarning) => {
+      if (w.code === 'empty-job') empty.push(w);
+      else warnings.set(w.message, w);
+    };
     for (const key of keys) {
       const group = project.layers.filter((l) => l.output && burnKey(profile, l) === key);
-      const only = {
-        ...project,
-        layers: project.layers.map((l) => asRaster({ ...l, output: group.includes(l) }, options.dpi)),
-      };
-      const job = laserPeckerJob({ ...input, project: only }, options);
-      for (const w of job.warnings)
-        if (w.code !== 'empty-job' || keys.length === 1) warnings.set(w.message, w);
-      if (!job.file || !job.frame) continue;
       const first = group[0]!;
       const source = layerSource(profile, first);
-      parts.push({
+      const setting = {
         sourceId: source?.id ?? null,
         laserType: source?.deviceCode ?? 0,
         power: Math.max(1, Math.min(100, Math.round(first.power))),
         depth: depthFromSpeed(first.speed),
         passes: Math.max(1, Math.round(first.passes)),
-        file: job.file,
-      });
-      frame = union(frame, job.frame);
-      layers += job.layers;
+      };
+      const raster = group.filter((l) => !isVector(l));
+      if (raster.length) {
+        const only = {
+          ...project,
+          layers: project.layers.map((l) => asRaster({ ...l, output: raster.includes(l) }, options.dpi)),
+        };
+        const job = laserPeckerJob({ ...input, project: only }, options);
+        job.warnings.forEach(keep);
+        if (job.file && job.frame) {
+          parts.push({ ...setting, speed: 0, vector: false, file: job.file });
+          frame = union(frame, job.frame);
+          layers += job.layers;
+        }
+      }
+      const lines = group.filter(isVector);
+      if (lines.length) {
+        const only = { ...project, layers: project.layers.map((l) => ({ ...l, output: lines.includes(l) })) };
+        const job = vectorizeJob({ ...input, project: only }, setting.power);
+        job.warnings.forEach(keep);
+        if (job.gcode && job.bounds) {
+          const file = encodeGcodeFile(job.gcode, job.bounds, project.name);
+          const speed = Math.max(1, Math.min(15000, Math.round(first.speed / 60)));
+          parts.push({ ...setting, speed, vector: true, file });
+          frame = union(frame, vectorFrame(file));
+          layers += job.layers;
+        }
+      }
     }
+    if (!parts.length && empty[0]) warnings.set(empty[0].message, empty[0]);
     const accessory = activeAccessory(profile, project.jobSettings);
     const payload: LaserPeckerPayload | null = frame
       ? {

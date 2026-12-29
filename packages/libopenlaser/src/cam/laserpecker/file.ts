@@ -1,5 +1,5 @@
 /**
- * The LaserPecker raster job file: a 64-byte header and the image, 1 byte or 1 bit per pixel.
+ * LaserPecker job files and the raster one: a 64-byte header and the image, 1 byte or 1 bit per pixel.
  * Layout from the LaserPecker protocol notes by nerdocs
  * (https://github.com/nerdocs/pyrograph/blob/main/docs/protocol.md). Implemented independently from
  * that description; no code from pyrograph is included.
@@ -10,7 +10,7 @@ export const HEADER_BYTES = 64;
 /** Header tags: one byte per pixel, or one bit per pixel. */
 export const TAG_BYTES = 0x10;
 export const TAG_BITS = 0x60;
-const NAME_OFFSET = 34;
+export const NAME_OFFSET = 34;
 const NAME_BYTES = 29;
 
 export interface RasterFileOptions {
@@ -21,12 +21,13 @@ export interface RasterFileOptions {
   name: string;
 }
 
-export interface RasterFile {
-  /** Derived from the image and its placement, so a changed job never reuses a stored id. */
+/** A file ready to upload, raster or G-code. */
+export interface JobFile {
+  /** Derived from the content and its placement, so a changed job never reuses a stored id. */
   id: number;
-  /** Header followed by the image. */
+  /** Header followed by the image or G-code. */
   data: Uint8Array;
-  /** Pixel position on the work area. */
+  /** Position on the work area in pixels at the file's dpi. */
   x: number;
   y: number;
 }
@@ -58,7 +59,7 @@ export function fnv1a(...parts: Uint8Array[]): number {
 }
 
 /** UTF-8, cut on a character boundary. */
-function nameBytes(name: string): Uint8Array {
+export function nameBytes(name: string): Uint8Array {
   const encoder = new TextEncoder();
   let bytes = encoder.encode(name);
   let chars = [...name];
@@ -69,7 +70,7 @@ function nameBytes(name: string): Uint8Array {
   return bytes;
 }
 
-export function encodeRasterFile(bitmap: JobBitmap, options: RasterFileOptions): RasterFile {
+export function encodeRasterFile(bitmap: JobBitmap, options: RasterFileOptions): JobFile {
   const payload = encodePayload(bitmap, options.packed);
   const header = new Uint8Array(HEADER_BYTES);
   const view = new DataView(header.buffer);

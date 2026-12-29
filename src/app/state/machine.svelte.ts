@@ -159,6 +159,9 @@ class MachineController {
   framePass = $state(0);
   /** Bounds of the last completed frame, to tell whether this job was framed. */
   private framedKey: string | null = null;
+  /** Settles when the running frame (single or looping) ends. */
+  private frameDone: Promise<void> | null = null;
+  private endingFrame = false;
 
   connection: GrblConnection | null = null;
   driver: GrblDriver | null = null;
@@ -545,6 +548,12 @@ class MachineController {
    */
   async frame(options: { loop?: boolean } = {}): Promise<void> {
     if (this.framing) return;
+    const done = this.traceFrame(options);
+    this.frameDone = done;
+    await done;
+  }
+
+  private async traceFrame(options: { loop?: boolean }): Promise<void> {
     if (!(await this.preflight())) return;
     const job = await preview.ensure();
     const bounds = job?.bounds ?? null;
@@ -587,7 +596,23 @@ class MachineController {
     }
   }
 
+  /**
+   * From frame mode, Start ends the frame first: a loop finishes its pass (as "Stop after this
+   * pass"), then the usual start runs.
+   */
   async startJob(): Promise<void> {
+    if (this.framing) {
+      if (this.endingFrame) return;
+      this.endingFrame = true;
+      try {
+        this.frameLoop = false;
+        await this.frameDone;
+        if (this.connected) await this.waitForIdle();
+      } finally {
+        this.endingFrame = false;
+      }
+      if (!this.connected) return;
+    }
     if (!(await this.preflight())) return;
     const job = await preview.ensure();
     if (!job) {

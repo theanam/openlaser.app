@@ -69,7 +69,7 @@ Append-only log of architecture and product decisions. Newest entries go at the 
 - **Two workers:** compile on one (a newer compile restarts it), parsing and image previews on the other, so a long photo compile never blocks previews.
 - **Esc stops a job from anywhere,** including text fields. Every other shortcut stays out of text fields (SPEC §9.6) and out of open dialogs.
 - **Browser shortcuts are remapped:** ⌘/Ctrl+N, O, S, ⇧S, I, E, P, Z, ⇧Z, Y, C, X, V, D, A, 0, =, −. Digits match by physical key so Shift+1/Shift+2 work on any layout. `P` toggles Design and Preview (Tab stays for focus navigation).
-- **Printing:** the template is a true vector SVG in millimetres (curves stay curves), with corner marks and a 50 mm scale bar. Actual size or fit to page.
+- **Printing:** the template is a true vector SVG in millimetres (curves stay curves), with corner marks and a 50 mm scale bar. Actual size or fit to page. Every value from the project is escaped, and opening a project file rejects image sizes that are not numbers: files are untrusted.
 - **Error boundaries** (`<svelte:boundary>`) wrap every region: top bar, tools, canvas, each side panel, console, status bar, dialogs, tour and pages. A failure shows a compact retry card in place of that region only.
 - **First-run tour** is stored as a flag in `localStorage` (`openlaser.tour.v1`). Its last step picks a machine profile, which covers the spec's onboarding step. Every entry in `src/app/features.ts` must appear in a tour step; a unit test enforces it.
 - **Stop stays visible on Help and About** while a machine is connected (a sticky Stop strip), so navigating away never hides it.
@@ -270,7 +270,7 @@ Append-only log of architecture and product decisions. Newest entries go at the 
 - **A second after an upload before print start.** Straight after an upload the LP4 burned with the previous job's laser; a rerun of the stored file used the right one. Whether the pause fixes this is still to be seen on a device.
 - **Line layers engrave as a bitmap on LaserPecker's own protocol**, scanned row by row: they mark lines but cannot cut. The job says so for each line layer. The protocol has G-code and path file types, but only their headers are described, not their contents. On an LP4, USB with the G-code profile follows the lines.
 
-### Planned: vector line jobs over Bluetooth (LP4, LP5)
+### Planned: vector line jobs over Bluetooth (LP4, LP5) (superseded below)
 
 Tracked in [theanam/openlaser.app#1](https://github.com/theanam/openlaser.app/issues/1).
 
@@ -328,3 +328,16 @@ Every step has a small illustration of what to look for, because many users of t
 - **Drawing.** WebGL2 straightens each frame where Chrome offers it; where it does not (Chrome turns WebGL off on graphics chips it distrusts, common on older Linux laptops), a Canvas 2D mesh of 16 × 16 cells, two affine triangles each, does it at up to 4 frames a second. WebGL2 into a bed-sized texture (up to 3 px/mm, 2048 px a side); the 2D canvas draws it between the bed and its grid, at the chosen opacity. Redraws are capped near 15 per second. Freeze holds the last frame.
 - **Automatic batch compares with the empty bed.** "Empty bed" keeps a straightened photo of the bed (2 px/mm, this visit only, dropped on re-align); "Place on items" straightens what the camera shows now, marks pixels that changed by more than 40 on any channel, closes and opens the mask by about 1 mm, and takes each 4-connected patch of at least 100 mm² as an item, as its smallest turned rectangle (`minAreaRect`, `libopenlaser/geometry`). Comparing with the empty bed works on honeycomb and slats, where a fixed threshold would not.
 - **Batch placement:** the selection moves onto the largest item and a copy goes on each other one, as one undo step. Each copy is centred, turned so its long side follows the item's (the turn closest to upright), and optionally scaled to fit 2 mm inside. Images stay upright, since rotated images cannot burn.
+
+## LaserPecker vector lines
+
+- **LP4 and LP5 line layers can go as G-code files** on LaserPecker's own protocol (tag `0x20`), so they follow the lines and can cut; fills and images stay one bitmap per burn setting. A setting with both gets its bitmap first, then its G-code file, as two parts of one job. The protocol notes now describe the format (measured on an LP5, firmware 8.0.9): the 64-byte header holds the box, file id, the G-code's line count (at 9), the origin (at 13) and the dpi (at 17); the payload is plain G-code in the device's millimetres.
+- **Box at 254 dpi.** An LP5 reads the header's box and origin as 0.1 mm whatever the dpi says and refuses a box past its work area with error 6, so the box and print start's position go in 0.1 mm with dpi 254, as LaserPecker's own app does for vectors.
+- **Absolute device millimetres.** The G-code uses the work area's coordinates (top-left, y down, mapped from the profile's corner), with the box around them; the notes call it "the device's millimetres". Burning runs are `G0` to the start, `M3 S…`, `G1` moves with the layer's feed, then `M5`. The device takes speed and power from print start and reads `F` and `S` only as move and laser on; `S` still carries the layer's power on the LP4/LP5 scale of 0–255.
+- **Speed in print start.** A G-code file moves at exactly print start's speed (mm/s, offset 19), so vector parts send the layer's speed; bitmaps keep 0 there, where depth decides. Passes repeat on the device.
+- **Same file id rule.** The id is FNV-1a over the header's geometry and the G-code, so a changed job never reuses a stored file and a rename does not re-upload.
+- **Lines: Vector or Image.** The Machine panel shows the switch on LP4 and LP5 profiles (`takesVectorLines`, by name), Image by default: it scans lines into the bitmap as before, with the warning that they cannot cut. Vector is marked experimental and lasts for the visit. Image stays the default until G-code files are confirmed on an LP4, which has only been seen to answer the protocol. The layer's "cannot cut" note shows unless Vector is on.
+
+## Starting from frame mode
+
+- **Start job works while framing.** It ends the frame the gentle way, then runs the usual start with its pre-flight: on GRBL a loop finishes its pass (as "Stop after this pass") and the machine goes idle, so the outline counts as framed; on a LaserPecker the preview stops and the device settles. A second click while the frame ends does nothing. Nothing else changes: the job still needs the pre-flight's Start.

@@ -3,6 +3,8 @@
   import Usb from '@lucide/svelte/icons/usb';
   import Cpu from '@lucide/svelte/icons/cpu';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import Spline from '@lucide/svelte/icons/spline';
+  import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
   import NumberField from '$lib/ui/NumberField.svelte';
   import { errorText } from 'libopenlaser/machine';
   import { laserpecker } from './session.svelte';
@@ -100,6 +102,35 @@
       </div>
     </div>
 
+    {#if laserpecker.takesVectorLines}
+      <div class="field">
+        <span class="muted small">Lines</span>
+        <div class="segmented icons" role="group" aria-label="Lines">
+          <button
+            type="button"
+            aria-pressed={laserpecker.vectorLines}
+            disabled={busy}
+            title="Experimental: follow the lines, so they can cut"
+            onclick={() => (laserpecker.vectorLines = true)}
+            data-testid="lp-lines-vector"><Spline size={14} />Vector</button
+          >
+          <button
+            type="button"
+            aria-pressed={!laserpecker.vectorLines}
+            disabled={busy}
+            title="Scan the lines row by row with the rest of the image"
+            onclick={() => (laserpecker.vectorLines = false)}
+            data-testid="lp-lines-image"><Grid3x3 size={14} />Image</button
+          >
+        </div>
+        {#if laserpecker.vectorLines}
+          <span class="muted small" data-testid="lp-lines-experimental"
+            >Experimental. Try it on scrap at low power first.</span
+          >
+        {/if}
+      </div>
+    {/if}
+
     <details class="log">
       <summary class="muted small">Device log</summary>
       <pre class="mono" data-testid="lp-log">{laserpecker.log.slice(-60).join('\n')}</pre>
@@ -145,7 +176,6 @@
     flex-direction: column;
     gap: 8px;
   }
-
 
   .conn {
     display: flex;
@@ -207,6 +237,13 @@
   .field {
     display: flex;
     flex-direction: column;
+    gap: 6px;
+  }
+
+  .icons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     gap: 6px;
   }
 

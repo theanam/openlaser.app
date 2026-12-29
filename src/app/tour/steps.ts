@@ -113,6 +113,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Plug, text: 'One-click reconnect to known ports' },
       { icon: Usb, text: 'CO₂ lasers too: GRBL over USB, Ruida through a .rd file' },
       { icon: Bluetooth, text: 'LaserPecker engravers over Bluetooth or USB' },
+      { icon: Bluetooth, text: 'LP4 and LP5: send line layers as vectors (experimental)' },
       { icon: Unplug, text: 'Step-by-step help when the laser is missing' },
       { icon: Bluetooth, text: 'Picture guides to switch on Bluetooth in your browser' },
     ],
@@ -125,6 +126,7 @@ export const TOUR_STEPS: TourStep[] = [
       'connect-setup',
       'co2-lasers',
       'laserpecker',
+      'laserpecker-vectors',
       'auto-connect',
     ],
   },
@@ -232,6 +234,7 @@ export const TOUR_STEPS: TourStep[] = [
     art: 'run',
     points: [
       { icon: Scan, text: 'Frame once or on a loop, laser off or at 1% to line things up' },
+      { icon: Scan, text: 'Start job while framing: the frame ends and the job starts' },
       { icon: Gauge, text: 'Pause, resume, and live speed and power overrides' },
       { icon: OctagonX, text: 'Esc stops the job instantly' },
       { icon: Ghost, text: 'A faint ghost shows where a job from a user or current origin burns' },
@@ -245,6 +248,7 @@ export const TOUR_STEPS: TourStep[] = [
     features: [
       'framing',
       'frame-loop',
+      'start-from-frame',
       'job-control',
       'job-ghost',
       'burning-layer',

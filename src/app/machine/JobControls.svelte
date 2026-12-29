@@ -29,7 +29,7 @@
       <button
         type="button"
         class="btn start cta grow2"
-        disabled={running}
+        disabled={running && !machine.framing}
         onclick={() => machine.startJob()}
         data-testid="start-job"><Play size={14} />Start job</button
       >

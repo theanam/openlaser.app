@@ -64,6 +64,28 @@ test('a LaserPecker frames, engraves and stops through its own panel', async ({ 
   await expect(stop).toHaveCount(0);
 });
 
+test('a LaserPecker starts the job straight from framing', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('change-machine').click();
+  await page.getByTestId('preset-search').fill('laserpecker lp2');
+  await page.getByRole('radio', { name: /LP2/ }).click();
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.55, 0.55]);
+  await page.getByTestId('lp-connect-virtual').click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Idle');
+
+  await page.getByTestId('lp-frame').click();
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Frame' }).click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Framing');
+  await page.getByTestId('lp-start').click();
+  const dialog = page.getByTestId('safety-dialog');
+  await expect(dialog).toContainText('Framed', { timeout: 10_000 });
+  await expect(page.getByTestId('lp-state')).toHaveText('Idle');
+  for (const box of await dialog.getByTestId('safety-check').all()) await box.click();
+  await page.getByTestId('safety-confirm').click();
+  await expect(page.getByText('Job complete')).toBeVisible({ timeout: 20_000 });
+});
+
 test('Stop stays on Help while a LaserPecker is connected', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('change-machine').click();
@@ -79,4 +101,37 @@ test('Stop stays on Help while a LaserPecker is connected', async ({ page }) => 
   await expect(page.getByTestId('lp-controls').getByTestId('stop')).toBeVisible();
   await page.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByTestId('page-help').getByTestId('stop')).toBeVisible();
+});
+
+test('an LP4 scans lines into the image, with Vector as an experimental choice', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('change-machine').click();
+  await page.getByTestId('preset-search').fill('lp4 bluetooth');
+  await page.getByRole('radio', { name: /LP4 Bluetooth/ }).click();
+  await expect(page.getByTestId('machine-name')).toHaveText('LaserPecker LP4 Bluetooth');
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.55, 0.55]);
+  await page.getByTestId('mode-line').click();
+  await expect(page.getByTestId('line-limit')).toContainText('cannot cut');
+
+  await page.getByTestId('lp-connect-virtual').click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Idle');
+  await expect(page.getByTestId('lp-lines-image')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lp-lines-experimental')).toHaveCount(0);
+  await page.getByTestId('lp-start').click();
+  const dialog = page.getByTestId('safety-dialog');
+  await expect(dialog).toBeVisible();
+  for (const box of await dialog.getByTestId('safety-check').all()) await box.click();
+  await page.getByTestId('safety-confirm').click();
+  await expect(page.getByText('Job complete')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Job complete')).toHaveCount(0, { timeout: 10_000 });
+
+  await page.getByTestId('lp-lines-vector').click();
+  await expect(page.getByTestId('lp-lines-vector')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lp-lines-experimental')).toContainText('Experimental');
+  // Lines can cut now, so the layer says nothing about scanning.
+  await expect(page.getByTestId('line-limit')).toHaveCount(0);
+  await page.getByTestId('lp-start').click();
+  await page.getByTestId('safety-confirm').click();
+  await expect(page.getByText('Job complete')).toBeVisible({ timeout: 20_000 });
 });

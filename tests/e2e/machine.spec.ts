@@ -77,6 +77,24 @@ test('framing loops until stopped, with low power after a warning', async ({ pag
   await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
 });
 
+test('Start job from frame mode ends the frame, then starts', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  await connectVirtual(page);
+
+  await page.getByTestId('frame-repeat').click();
+  await page.getByTestId('frame').click();
+  await expect(page.getByTestId('frame-panel')).toContainText('Pass', { timeout: 30_000 });
+  await expect(page.getByTestId('start-job')).toBeEnabled();
+  await startJob(page);
+  // The loop finished its pass, so the pre-flight knows this outline was framed.
+  const dialog = page.getByTestId('safety-dialog');
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toContainText('Framed');
+  await expect(page.getByTestId('frame')).toBeEnabled();
+});
+
 /** Start job, then accept the "not homed" question if the unhomed virtual machine asks it. */
 async function startJob(page: import('@playwright/test').Page) {
   await page.getByTestId('start-job').click();

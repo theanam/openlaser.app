@@ -82,6 +82,8 @@ export interface PrintJob {
   objectDiameter?: number;
   /** kHz, pulse rate of a fiber (infrared) laser; 0 leaves it to the laser. */
   frequency?: number;
+  /** mm/s a G-code file moves at; 0 (bitmaps) lets depth decide. */
+  speed?: number;
 }
 
 /** 23 data bytes: state, power, depth, file id, position, repeats, then fields left at 0. */
@@ -100,7 +102,7 @@ export function printStartCommand(job: PrintJob): Uint8Array {
     0, // acceleration class
     0, // fan
     clamp(job.frequency ?? 0, 0, 255),
-    ...u16(0), // speed: depth decides
+    ...u16(clamp(job.speed ?? 0, 0, 15000)),
     Storage.sdCard,
     0,
   ];

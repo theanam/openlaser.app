@@ -1,4 +1,4 @@
-/** Raster jobs for LaserPecker engravers. */
+/** Raster and G-code jobs for LaserPecker engravers. */
 export { rasterizeJob, toDeviceFrame, type JobBitmap, type RasterizeResult } from './raster';
 export {
   encodePayload,
@@ -7,12 +7,22 @@ export {
   HEADER_BYTES,
   TAG_BITS,
   TAG_BYTES,
-  type RasterFile,
+  type JobFile,
 } from './file';
+export {
+  encodeGcodeFile,
+  TAG_GCODE,
+  VECTOR_DPI,
+  vectorFrame,
+  vectorizeJob,
+  type VectorBounds,
+  type VectorizeResult,
+} from './vector';
 export { laserPeckerJob, type LaserPeckerJob } from './job';
 export {
   laserPeckerEncoder,
   lineLimit,
+  takesVectorLines,
   type LaserPeckerEncodeOptions,
   type LaserPeckerFilePart,
   type LaserPeckerPayload,

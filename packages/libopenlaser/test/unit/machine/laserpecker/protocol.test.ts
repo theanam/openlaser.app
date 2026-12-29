@@ -44,7 +44,13 @@ describe('LaserPecker commands', () => {
     expect(d.slice(3, 7)).toEqual([1, 2, 3, 4]);
     expect(d.slice(7, 11)).toEqual([0x01, 0x2c, 0x01, 0x02]);
     expect(d[12]).toBe(2);
+    expect(d.slice(19, 21)).toEqual([0, 0]);
     expect(d[21]).toBe(1);
+  });
+
+  it('carries the speed a G-code file moves at, in mm/s', () => {
+    const d = data(printStartCommand({ fileId: 1, power: 50, depth: 10, x: 0, y: 0, passes: 1, speed: 400 }));
+    expect(d.slice(19, 21)).toEqual([0x01, 0x90]);
   });
 
   it('clamps power, depth and passes into range', () => {

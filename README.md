@@ -65,12 +65,12 @@ openlaser drives LaserPecker engravers directly. Pick **Connect laser → Blueto
 
 - **Bluetooth from the browser**, with no LaserPecker dongle: the computer's own Bluetooth is enough. LP2, LP3 and LP4 are supported.
 - **USB** at 460800 baud: LP2 and LP3 on LaserPecker's own protocol, LP4 and LP5 on G-code with LaserPecker's M-codes, like LightBurn.
-- **Frame, engrave, pause and stop** from the app. Framing traces the job's outline at the lowest power.
+- **Frame, engrave, pause and stop** from the app. Framing traces the job's outline at the lowest power; Start job ends the frame and starts.
 - **Burn depth and power** as LaserPecker shows them, with LaserPecker's material settings for each model, resolution (1K to 4K) and laser.
 - **Both lasers on the LP4 and LP5**: each layer picks 450 nm blue or 1064 nm infrared.
 - **Rotary and slide** from the Machine panel, with the work area following.
 
-Over Bluetooth (and on the LP2 and LP3 over USB), the laser takes each layer as an image, so line layers engrave their lines and cannot cut. To cut on an LP4 or LP5, connect over USB.
+Over Bluetooth (and on the LP2 and LP3 over USB), the laser takes each layer as an image, so line layers engrave their lines and cannot cut. To cut on an LP4 or LP5, connect over USB. **Experimental:** set Lines to Vector in the Machine panel to send LP4 and LP5 line layers as vector files that follow the lines. It has not been confirmed on an LP4 yet, so try it on scrap at low power first.
 
 Protocol details come from the [LaserPecker protocol notes](https://github.com/nerdocs/pyrograph/blob/main/docs/protocol.md) by nerdocs (see [Credits](#credits)). LaserPecker is a trademark of its owner; openlaser is not affiliated with it.
 

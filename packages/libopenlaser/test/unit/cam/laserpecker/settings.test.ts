@@ -84,10 +84,10 @@ describe('LaserPecker jobs with several burn settings', () => {
       expect.objectContaining({ code: 'line-as-raster', layerId: 'cut', blocking: false }),
     );
     expect(warningsFor(fill('a')).some((w) => w.code === 'line-as-raster')).toBe(false);
-    // An LP4 or LP5 on Bluetooth can cut over USB instead.
+    // An LP4 or LP5 can cut with Lines set to Vector.
     expect(lineLimit({ name: 'LaserPecker LP4 Bluetooth' })).toMatch(
-      /over Bluetooth.*Connect over USB to cut/,
+      /USB or set Lines to Vector \(experimental\)/,
     );
-    expect(lineLimit({ name: 'LaserPecker LP3' })).not.toMatch(/USB/);
+    expect(lineLimit({ name: 'LaserPecker LP3' })).not.toMatch(/Vector/);
   });
 });

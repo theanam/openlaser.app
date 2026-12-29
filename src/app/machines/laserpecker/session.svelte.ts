@@ -20,7 +20,7 @@ import {
   type PreviewRect,
   type Resolution,
 } from 'libopenlaser/machine';
-import type { LaserPeckerPayload } from 'libopenlaser/cam';
+import { takesVectorLines, type LaserPeckerPayload } from 'libopenlaser/cam';
 import { confirm } from '$lib/ui/confirm.svelte';
 import { errorMessage, reportError } from '$lib/ui/errors';
 import { toast } from '$lib/ui/toasts.svelte';
@@ -60,6 +60,11 @@ class LaserPeckerSession implements MachineSession {
   /** kHz for infrared lasers; 0 leaves it to the laser. */
   frequency = $state(0);
   px = $state(DEFAULT_RESOLUTION.px);
+  /**
+   * On LP4 and LP5, line layers can go as G-code files that follow the lines. Experimental until
+   * confirmed on an LP4, so they are scanned into the bitmap unless the user picks Vector.
+   */
+  vectorLines = $state(false);
   safetyRequest = $state.raw<SafetyRequest | null>(null);
   log = $state.raw<string[]>([]);
   private connection: LaserPeckerConnection | null = null;
@@ -68,6 +73,7 @@ class LaserPeckerSession implements MachineSession {
   private safetyConfirmed = false;
   private frameConfirmed = false;
   private framedKey: string | null = null;
+  private endingFrame = false;
 
   get connected(): boolean {
     return this.state.connection === 'connected';
@@ -94,6 +100,16 @@ class LaserPeckerSession implements MachineSession {
     const named = /^LP\d/.exec(this.label ?? '')?.[0];
     const model = this.state.model?.name === 'LaserPecker' && named ? named : this.state.model?.name;
     return `${model ?? 'LaserPecker'} ${formatFirmware(v.software)}`;
+  }
+
+  /** The active profile takes G-code files for its line layers. */
+  get takesVectorLines(): boolean {
+    return takesVectorLines(profiles.active);
+  }
+
+  /** Line layers of the next job follow their lines, so they can cut. */
+  get linesCut(): boolean {
+    return this.takesVectorLines && this.vectorLines;
   }
 
   /** The profile has an infrared (fiber) laser, which takes a pulse frequency. */
@@ -202,7 +218,12 @@ class LaserPeckerSession implements MachineSession {
       const { payload, warnings } = await encodeInWorker('laserpecker', {
         project,
         profile: profiles.active,
-        options: { dpi: r.dpi, px: r.px, packed: this.state.model?.packed ?? false },
+        options: {
+          dpi: r.dpi,
+          px: r.px,
+          packed: this.state.model?.packed ?? false,
+          vectorLines: this.linesCut,
+        },
       });
       return { payload, blocking: warnings.filter((w) => w.blocking).map((w) => w.message) };
     } catch (error) {
@@ -255,7 +276,13 @@ class LaserPeckerSession implements MachineSession {
     await this.connection?.stopFrame().catch((error: unknown) => reportError(error, 'Frame'));
   }
 
+  /** From frame mode, Start stops the frame first, then the usual start runs. */
   async startJob(): Promise<void> {
+    if (this.state.activity === 'framing') {
+      if (this.endingFrame) return;
+      this.endingFrame = true;
+      await this.stopFrame().finally(() => (this.endingFrame = false));
+    }
     const connection = this.ready();
     if (!connection) return;
     const status = this.state.status;
@@ -316,6 +343,7 @@ class LaserPeckerSession implements MachineSession {
             depth: part.depth,
             frequency: part.laserType === 1 ? this.frequency : 0,
             passes: part.passes,
+            speed: part.speed,
             x: part.file.x,
             y: part.file.y,
             laserType: part.laserType,

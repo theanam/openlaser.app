@@ -44,7 +44,7 @@
       <button
         type="button"
         class="btn start cta grow"
-        disabled={activity !== 'idle'}
+        disabled={activity !== 'idle' && activity !== 'framing'}
         onclick={() => laserpecker.startJob()}
         data-testid="lp-start"><Play size={14} />Start job</button
       >

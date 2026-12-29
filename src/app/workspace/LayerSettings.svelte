@@ -20,6 +20,7 @@
   import { withMode } from '../lib/layers';
   import LaserSourcePicker from './LaserSourcePicker.svelte';
   import MaterialPicker from './MaterialPicker.svelte';
+  import { laserpecker } from '../machines/laserpecker/session.svelte';
   import { activeAdapter } from '../machines/registry';
   import { CO2_MIN_FIRING_PERCENT, speedFromUnit, speedToUnit } from '../lib/units';
 
@@ -95,7 +96,7 @@
 
   <MaterialPicker {layer} />
 
-  {#if layer.mode === 'line' && profiles.active.controller === 'laserpecker'}
+  {#if layer.mode === 'line' && profiles.active.controller === 'laserpecker' && !laserpecker.linesCut}
     <p class="note" data-testid="line-limit">{lineLimit(profiles.active)}</p>
   {/if}
   {#if mismatched}
