@@ -86,6 +86,36 @@ describe('parseGcode', () => {
     expect(circle.bounds?.maxY).toBeCloseTo(10, 3);
   });
 
+  it('draws a full circle written with only I/J', () => {
+    const circle = parseGcode('M3 S500\nG0 X10 Y10\nG2 I5 J0 F600');
+    expect(circle).toEqual(parseGcode('M3 S500\nG0 X10 Y10\nG2 X10 Y10 I5 J0 F600'));
+    expect(circle.burnBounds?.minX).toBeCloseTo(10, 1);
+    expect(circle.burnBounds?.maxX).toBeCloseTo(20, 1);
+    expect(circle.burnBounds?.minY).toBeCloseTo(5, 1);
+    expect(circle.burnBounds?.maxY).toBeCloseTo(15, 1);
+  });
+
+  it('reads short full circles with G3, in relative distances and in inches', () => {
+    const pairs = [
+      ['G0 X10 Y10\nG3 J-4', 'G0 X10 Y10\nG3 X10 Y10 I0 J-4'],
+      ['G91\nG0 X10 Y10\nG2 I5', 'G91\nG0 X10 Y10\nG2 X0 Y0 I5'],
+      ['G20\nG0 X1 Y1\nG2 I0.5', 'G20\nG0 X1 Y1\nG2 X1 Y1 I0.5'],
+    ];
+    for (const [short, long] of pairs) {
+      const list = parseGcode(`M3 S500\n${short}`);
+      expect(list.count).toBeGreaterThan(5);
+      expect(list).toEqual(parseGcode(`M3 S500\n${long}`));
+    }
+  });
+
+  it('draws no arc without X/Y unless the line has G2/G3 and a center offset', () => {
+    // The controller rejects these lines.
+    for (const line of ['I5', 'J5', 'G2', 'G2 R5', 'G2 I5 R5'])
+      expect(parseGcode(`M3 S500\nG0 X10 Y10\nG2 X20 I5\n${line}`).count).toBe(
+        parseGcode('M3 S500\nG0 X10 Y10\nG2 X20 I5').count,
+      );
+  });
+
   it('supports the R form, with negative R for the long way round', () => {
     const short = parseGcode('G2 X10 Y0 R5', { arcTolerance: 0.01 });
     // Semicircle above the chord (clockwise from (0,0) to (10,0) with the center at (5,0)).
