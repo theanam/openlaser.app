@@ -32,6 +32,35 @@ describe('print template SVG', () => {
     expect(out.svg).toContain('Coaster · 30.0 × 20.0 mm · 1:1');
   });
 
+  it.each(['width', 'height'])('keeps markup in an image %s out of the page', (key) => {
+    const project = createProject();
+    project.layers.push(defaultLayer({ id: 'l', mode: 'image' }));
+    const common = { layerId: 'l', name: 'n', locked: false, visible: true };
+    project.objects.push(
+      {
+        ...common,
+        id: 'v',
+        kind: 'vector',
+        transform: [1, 0, 0, 1, 0, 0],
+        paths: [rectanglePath(10, 10)],
+      },
+      {
+        ...common,
+        id: 'i',
+        kind: 'image',
+        transform: [1, 0, 0, 1, 0, 0],
+        assetId: 'a',
+        width: 10,
+        height: 10,
+        [key]: '1"/><img src=x onerror=alert(1)>',
+      },
+    );
+    project.assets.a = { id: 'a', mime: 'image/png', name: 'a', data: new Blob([]) };
+    const { svg } = designPrintSvg(project, profile, () => 'blob:x')!;
+    expect(svg).toContain('<image href="blob:x"');
+    expect(svg).not.toContain('<img');
+  });
+
   it('skips hidden layers', () => {
     const project = createProject();
     project.layers.push({ ...defaultLayer({ id: 'l', mode: 'line' }), visible: false });

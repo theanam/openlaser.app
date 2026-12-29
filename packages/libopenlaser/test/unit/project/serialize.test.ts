@@ -82,6 +82,33 @@ describe('project serialization', () => {
     await expect(deserializeProject(new TextEncoder().encode(json))).rejects.toThrow(/newer version/);
   });
 
+  it.each([
+    ['text', '1"/><img src=x onerror=alert(1)>'],
+    ['a numeric string', '50'],
+    ['null', null],
+    ['negative', -1],
+  ])('rejects image sizes that are %s', async (_label, bad) => {
+    const open = (project: unknown, asset: object = {}) =>
+      deserializeProject(
+        new TextEncoder().encode(
+          JSON.stringify({
+            format: 'openlaser-project',
+            version: 1,
+            project,
+            assets: [{ id: 'a1', mime: 'image/png', name: 'photo.png', base64: btoa('abc'), ...asset }],
+          }),
+        ),
+      );
+    const { assets: _assets, ...project } = sampleProject();
+    for (const key of ['width', 'height']) {
+      const objects = [{ ...project.objects[0], [key]: bad }];
+      await expect(open({ ...project, objects })).rejects.toThrow(/invalid size/);
+    }
+    for (const key of ['widthPx', 'heightPx'])
+      await expect(open(project, { [key]: bad })).rejects.toThrow(/invalid size/);
+    await expect(open(project, { widthPx: 500, heightPx: 400 })).resolves.toBeTruthy();
+  });
+
   it('rejects files that are not projects', async () => {
     await expect(deserializeProject(new TextEncoder().encode('{"hello":1}'))).rejects.toBeInstanceOf(
       ProjectFileError,

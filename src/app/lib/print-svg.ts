@@ -72,7 +72,7 @@ export function designPrintSvg(
       // Image space is Y-up with row 0 at the top edge (y = height).
       const im = multiply(m, [1, 0, 0, -1, 0, o.height]);
       parts.push(
-        `<image href="${escapeXml(imageHref(asset))}" x="0" y="0" width="${o.width}" height="${o.height}" preserveAspectRatio="none" transform="matrix(${im.join(' ')})"/>`,
+        `<image href="${escapeXml(imageHref(asset))}" x="0" y="0" width="${escapeXml(String(o.width))}" height="${escapeXml(String(o.height))}" preserveAspectRatio="none" transform="matrix(${im.join(' ')})"/>`,
       );
     }
   }

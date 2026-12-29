@@ -94,6 +94,20 @@ function parseManifest(text: string): ProjectFile {
   return file as ProjectFile;
 }
 
+const isSize = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** Project files are untrusted: an image size that is not a number would reach the app as raw text. */
+function checkImageSizes(manifest: ProjectFile): void {
+  for (const object of manifest.project.objects ?? []) {
+    if (object.kind === 'image' && !(isSize(object.width) && isSize(object.height)))
+      throw new ProjectFileError('An image in this project has an invalid size.');
+  }
+  for (const { widthPx, heightPx } of manifest.assets ?? []) {
+    if ((widthPx !== undefined && !isSize(widthPx)) || (heightPx !== undefined && !isSize(heightPx)))
+      throw new ProjectFileError('An image in this project has an invalid size.');
+  }
+}
+
 export async function deserializeProject(bytes: Uint8Array): Promise<Project> {
   let manifest: ProjectFile;
   let entries: Record<string, Uint8Array> = {};
@@ -109,6 +123,8 @@ export async function deserializeProject(bytes: Uint8Array): Promise<Project> {
   } else {
     manifest = parseManifest(strFromU8(bytes));
   }
+
+  checkImageSizes(manifest);
 
   const assets: Record<string, Asset> = {};
   for (const entry of manifest.assets ?? []) {
