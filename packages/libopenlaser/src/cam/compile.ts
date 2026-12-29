@@ -9,7 +9,7 @@ import { DEFAULT_GCODE_OPTIONS, emitGcode, type Move } from './gcode/emit';
 import { estimateSeconds } from './gcode/estimate';
 import { userLines } from './gcode/format';
 import { layerToolpath, toolpathEnd } from './layers';
-import { layerJobObjects, outputLayers } from './objects';
+import { jobBounds, layerJobObjects, outputLayers } from './objects';
 import { jobOrigin, originOffset } from './origin';
 import { burnBounds, translateToolpaths } from './toolpath';
 import { layerSource, modeGcode, workProfile, yAxisMapping } from '../project/accessories';
@@ -79,7 +79,10 @@ export function compileJob(input: CompileInput): JobPlan {
     };
   }
 
-  const offset = originOffset(burnBounds(designToolpaths), project.jobSettings, profile, machinePosition);
+  // The anchor is a corner of the design as drawn (the selection box on the canvas), so an image's
+  // blank margins keep their place: its top-left corner, not its first dark pixel, lands on the origin.
+  const anchorBounds = jobBounds(project, tolerance) ?? burnBounds(designToolpaths);
+  const offset = originOffset(anchorBounds, project.jobSettings, profile, machinePosition);
   const toolpaths = translateToolpaths(designToolpaths, offset.x, offset.y);
   const origin = jobOrigin(project.jobSettings, machinePosition);
   const { lines, moves, layerStarts } = emitGcode(toolpaths, {
