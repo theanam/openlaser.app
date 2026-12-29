@@ -1,11 +1,12 @@
 /**
  * Project → LaserPecker job: one file per burn setting (laser, power, depth, passes), burned in turn
- * as one job, plus the framing rectangle and the accessory the job needs. With vector lines, a
- * setting's line layers get a G-code file of their own after its bitmap.
+ * as one job, plus the framing rectangle and the accessory the job needs. On an LP4 or LP5, a
+ * setting's line layers get a G-code file of their own after its bitmap, unless the project's
+ * `lines` setting is 'image'.
  */
 import { activeAccessory, layerSource, objectDiameter } from '../../project/accessories';
 import { depthFromSpeed } from '../../project/depth';
-import type { Id, Layer, MachineProfile } from '../../project/types';
+import type { Id, JobSettings, Layer, MachineProfile } from '../../project/types';
 import { DEFAULT_FILL_SETTINGS } from '../vector/fill';
 import type { JobEncoder } from '../encoders';
 import type { CamWarning } from '../types';
@@ -19,8 +20,6 @@ export interface LaserPeckerEncodeOptions {
   px: number;
   /** 1-bit packed image, for firmware that takes it. */
   packed: boolean;
-  /** Line layers go as G-code files (LP4, LP5); else they are scanned into the bitmap. */
-  vectorLines?: boolean;
 }
 
 export interface LaserPeckerFilePart {
@@ -91,10 +90,18 @@ export function takesVectorLines(profile: Pick<MachineProfile, 'name'>): boolean
   return /\bLP[45]\b/.test(profile.name);
 }
 
+/** The job's line layers go as G-code files that follow the lines, as LaserPecker's software does. */
+export function sendsVectorLines(
+  profile: Pick<MachineProfile, 'name'>,
+  settings: Pick<JobSettings, 'lines'> | undefined,
+): boolean {
+  return takesVectorLines(profile) && settings?.lines !== 'image';
+}
+
 /** Why a line layer cannot cut when it goes into the bitmap. */
 export function lineLimit(profile: Pick<MachineProfile, 'name'>): string {
   return takesVectorLines(profile)
-    ? 'Lines engrave as an image, scanned row by row, so they cannot cut. To cut, connect over USB or set Lines to Vector (experimental).'
+    ? 'Lines engrave as an image, scanned row by row, so they cannot cut. To cut, set Lines to Vector in the Machine panel.'
     : 'Lines engrave as an image on this laser, scanned row by row, so they cannot cut.';
 }
 
@@ -107,7 +114,7 @@ export const laserPeckerEncoder: JobEncoder<LaserPeckerEncodeOptions, LaserPecke
     let frame: Rect | null = null;
     let layers = 0;
     const warnings = new Map<string, CamWarning>();
-    const vectors = options.vectorLines === true;
+    const vectors = sendsVectorLines(profile, project.jobSettings);
     const isVector = (l: Layer) => vectors && l.mode === 'line';
     // In the bitmap, a line layer is scanned row by row and cannot cut.
     for (const l of project.layers.filter((x) => x.output && x.mode === 'line' && !isVector(x))) {

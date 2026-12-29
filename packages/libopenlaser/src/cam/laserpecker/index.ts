@@ -22,6 +22,7 @@ export { laserPeckerJob, type LaserPeckerJob } from './job';
 export {
   laserPeckerEncoder,
   lineLimit,
+  sendsVectorLines,
   takesVectorLines,
   type LaserPeckerEncodeOptions,
   type LaserPeckerFilePart,

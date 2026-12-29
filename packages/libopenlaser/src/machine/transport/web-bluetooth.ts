@@ -47,6 +47,14 @@ export const SERIAL_BRIDGE_SERVICES: readonly string[] = [
 /** Chrome cannot read signal strength; a link that fails or drops while opening is the sign. */
 export const WEAK_SIGNAL = 'Weak Bluetooth signal. Move the laser closer and try again.';
 
+/**
+ * Chrome waits for a connection or its services without end. A laser tied to another app never
+ * answers, and Chrome itself can get stuck until it is quit and reopened.
+ */
+export const NO_ANSWER =
+  'The laser did not answer over Bluetooth. Close other apps that use it and switch it off and on. Still stuck? Quit and reopen the browser.';
+export const OPEN_TIMEOUT_MS = 20_000;
+
 /** Bytes per BLE write and the pause between writes. */
 export const BLE_CHUNK_BYTES = 179;
 export const BLE_CHUNK_GAP_MS = 100;
@@ -93,6 +101,8 @@ export interface WebBluetoothOptions {
   profiles?: readonly GattProfile[];
   chunkBytes?: number;
   gapMs?: number;
+  /** How long opening the link may take. */
+  openTimeoutMs?: number;
   /** Injectable for tests. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -121,6 +131,7 @@ export class WebBluetoothTransport implements Transport {
   private readonly profiles: readonly GattProfile[];
   private readonly chunkBytes: number;
   private readonly gapMs: number;
+  private readonly openTimeoutMs: number;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
 
@@ -150,6 +161,7 @@ export class WebBluetoothTransport implements Transport {
     this.profiles = options.profiles ?? LASERPECKER_GATT;
     this.chunkBytes = options.chunkBytes ?? BLE_CHUNK_BYTES;
     this.gapMs = options.gapMs ?? BLE_CHUNK_GAP_MS;
+    this.openTimeoutMs = options.openTimeoutMs ?? OPEN_TIMEOUT_MS;
     this.sleep = options.sleep ?? realSleep;
     this.now = options.now ?? (() => performance.now());
   }
@@ -163,6 +175,26 @@ export class WebBluetoothTransport implements Transport {
     if (this.open_) throw new Error('Already connected');
     const gatt = this.device.gatt;
     if (!gatt) throw new Error('This device has no Bluetooth LE services.');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => resolve('late'), this.openTimeoutMs);
+    });
+    try {
+      if ((await Promise.race([this.setUp(gatt), late])) === 'late') {
+        // Also cancels a connection Chrome is still waiting for.
+        gatt.disconnect();
+        throw new Error(NO_ANSWER);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+    this.device.addEventListener('gattserverdisconnected', this.handleDisconnect);
+    this.writeChain = Promise.resolve();
+    this.open_ = true;
+  }
+
+  /** Connects, finds the serial bridge and turns its notifications on. */
+  private async setUp(gatt: BluetoothServer): Promise<void> {
     // A weak link fails to connect, or drops while the services are listed.
     let dropped = false;
     const onDrop = () => (dropped = true);
@@ -194,9 +226,6 @@ export class WebBluetoothTransport implements Transport {
       gatt.disconnect();
       throw new Error(WEAK_SIGNAL);
     });
-    this.device.addEventListener('gattserverdisconnected', this.handleDisconnect);
-    this.writeChain = Promise.resolve();
-    this.open_ = true;
   }
 
   /** The first known bridge the device has. Only "not found" moves on; other errors are the link. */

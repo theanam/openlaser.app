@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BLE_CHUNK_BYTES,
   LASERPECKER_GATT,
+  NO_ANSWER,
   SERIAL_BRIDGE_SERVICES,
   WEAK_SIGNAL,
   WebBluetoothTransport,
@@ -181,6 +182,23 @@ describe('WebBluetoothTransport', () => {
     };
     await expect(transportFor(lost).open({ baudRate: 0 })).rejects.toThrow(WEAK_SIGNAL);
   });
+
+  it.each(['connecting', 'looking up services', 'turning on replies'])(
+    'gives up and drops the link when the laser never answers while %s',
+    async (stage) => {
+      const rig = fakeDevice(LASERPECKER_GATT[1].service);
+      const never = () => new Promise<never>(() => undefined);
+      if (stage === 'connecting') rig.device.gatt.connect = never;
+      else if (stage === 'looking up services') rig.device.gatt.getPrimaryService = never;
+      else rig.notify.startNotifications = never;
+      let dropped = 0;
+      rig.device.gatt.disconnect = () => void dropped++;
+      const t = new WebBluetoothTransport(rig.device, { openTimeoutMs: 20 });
+      await expect(t.open({ baudRate: 0 })).rejects.toThrow(NO_ANSWER);
+      expect(dropped).toBeGreaterThan(0);
+      expect(t.connected).toBe(false);
+    },
+  );
 
   it('names the services it found when none fits', async () => {
     const rig = fakeDevice('0000aaaa-0000-1000-8000-00805f9b34fb');

@@ -113,7 +113,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Plug, text: 'One-click reconnect to known ports' },
       { icon: Usb, text: 'CO₂ lasers too: GRBL over USB, Ruida through a .rd file' },
       { icon: Bluetooth, text: 'LaserPecker engravers over Bluetooth or USB' },
-      { icon: Bluetooth, text: 'LP4 and LP5: send line layers as vectors (experimental)' },
+      { icon: Bluetooth, text: 'LP4 and LP5: lines cut as vectors, or scan as an image' },
       { icon: Unplug, text: 'Step-by-step help when the laser is missing' },
       { icon: Bluetooth, text: 'Picture guides to switch on Bluetooth in your browser' },
     ],

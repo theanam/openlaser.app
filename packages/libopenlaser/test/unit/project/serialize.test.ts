@@ -59,6 +59,12 @@ describe('project serialization', () => {
     expect(assets.a1.data.type).toBe('image/png');
   });
 
+  it('keeps how lines burn on a LaserPecker', async () => {
+    const project = sampleProject();
+    project.jobSettings.lines = 'image';
+    expect((await deserializeProject(await serializeProject(project))).jobSettings.lines).toBe('image');
+  });
+
   it('opens plain JSON with base64 assets', async () => {
     const { assets: _assets, ...project } = sampleProject();
     const json = JSON.stringify({

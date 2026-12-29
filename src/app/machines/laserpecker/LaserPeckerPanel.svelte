@@ -7,6 +7,8 @@
   import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
   import NumberField from '$lib/ui/NumberField.svelte';
   import { errorText } from 'libopenlaser/machine';
+  import { setJobSettings } from 'libopenlaser/project';
+  import { editor } from '../../state/editor.svelte';
   import { laserpecker } from './session.svelte';
   import ConnectHelpButton from '../../connect/ConnectHelpButton.svelte';
   import ConnectButton from '../../connect/ConnectButton.svelte';
@@ -16,6 +18,9 @@
   const busy = $derived(laserpecker.state.activity !== 'idle');
   const uploadPercent = $derived(s.uploadTotal ? Math.round((s.uploaded / s.uploadTotal) * 100) : 0);
   const error = $derived(s.status && s.status.errorCode !== 0 ? errorText(s.status.errorCode) : null);
+
+  /** Saved with the project, so a job burns the same way next time. */
+  const setLines = (lines: 'vector' | 'image') => editor.commit((p) => setJobSettings(p, { lines }));
 </script>
 
 <div class="lp" data-testid="laserpecker-panel">
@@ -101,36 +106,33 @@
         {/each}
       </div>
     </div>
+  {/if}
 
-    {#if laserpecker.takesVectorLines}
-      <div class="field">
-        <span class="muted small">Lines</span>
-        <div class="segmented icons" role="group" aria-label="Lines">
-          <button
-            type="button"
-            aria-pressed={laserpecker.vectorLines}
-            disabled={busy}
-            title="Experimental: follow the lines, so they can cut"
-            onclick={() => (laserpecker.vectorLines = true)}
-            data-testid="lp-lines-vector"><Spline size={14} />Vector</button
-          >
-          <button
-            type="button"
-            aria-pressed={!laserpecker.vectorLines}
-            disabled={busy}
-            title="Scan the lines row by row with the rest of the image"
-            onclick={() => (laserpecker.vectorLines = false)}
-            data-testid="lp-lines-image"><Grid3x3 size={14} />Image</button
-          >
-        </div>
-        {#if laserpecker.vectorLines}
-          <span class="muted small" data-testid="lp-lines-experimental"
-            >Experimental. Try it on scrap at low power first.</span
-          >
-        {/if}
+  {#if laserpecker.takesVectorLines && editor.project}
+    <div class="field">
+      <span class="muted small">Lines</span>
+      <div class="segmented icons" role="group" aria-label="Lines">
+        <button
+          type="button"
+          aria-pressed={laserpecker.linesCut}
+          disabled={busy}
+          title="Follow the lines, to cut or score"
+          onclick={() => setLines('vector')}
+          data-testid="lp-lines-vector"><Spline size={14} />Vector</button
+        >
+        <button
+          type="button"
+          aria-pressed={!laserpecker.linesCut}
+          disabled={busy}
+          title="Scan the lines row by row, like a picture"
+          onclick={() => setLines('image')}
+          data-testid="lp-lines-image"><Grid3x3 size={14} />Image</button
+        >
       </div>
-    {/if}
+    </div>
+  {/if}
 
+  {#if laserpecker.connected}
     <details class="log">
       <summary class="muted small">Device log</summary>
       <pre class="mono" data-testid="lp-log">{laserpecker.log.slice(-60).join('\n')}</pre>

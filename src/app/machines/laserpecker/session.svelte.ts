@@ -20,7 +20,7 @@ import {
   type PreviewRect,
   type Resolution,
 } from 'libopenlaser/machine';
-import { takesVectorLines, type LaserPeckerPayload } from 'libopenlaser/cam';
+import { sendsVectorLines, takesVectorLines, type LaserPeckerPayload } from 'libopenlaser/cam';
 import { confirm } from '$lib/ui/confirm.svelte';
 import { errorMessage, reportError } from '$lib/ui/errors';
 import { toast } from '$lib/ui/toasts.svelte';
@@ -60,11 +60,6 @@ class LaserPeckerSession implements MachineSession {
   /** kHz for infrared lasers; 0 leaves it to the laser. */
   frequency = $state(0);
   px = $state(DEFAULT_RESOLUTION.px);
-  /**
-   * On LP4 and LP5, line layers can go as G-code files that follow the lines. Experimental until
-   * confirmed on an LP4, so they are scanned into the bitmap unless the user picks Vector.
-   */
-  vectorLines = $state(false);
   safetyRequest = $state.raw<SafetyRequest | null>(null);
   log = $state.raw<string[]>([]);
   private connection: LaserPeckerConnection | null = null;
@@ -109,7 +104,7 @@ class LaserPeckerSession implements MachineSession {
 
   /** Line layers of the next job follow their lines, so they can cut. */
   get linesCut(): boolean {
-    return this.takesVectorLines && this.vectorLines;
+    return sendsVectorLines(profiles.active, editor.project?.jobSettings);
   }
 
   /** The profile has an infrared (fiber) laser, which takes a pulse frequency. */
@@ -222,7 +217,6 @@ class LaserPeckerSession implements MachineSession {
           dpi: r.dpi,
           px: r.px,
           packed: this.state.model?.packed ?? false,
-          vectorLines: this.linesCut,
         },
       });
       return { payload, blocking: warnings.filter((w) => w.blocking).map((w) => w.message) };

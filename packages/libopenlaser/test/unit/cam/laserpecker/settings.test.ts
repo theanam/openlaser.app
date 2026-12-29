@@ -85,9 +85,7 @@ describe('LaserPecker jobs with several burn settings', () => {
     );
     expect(warningsFor(fill('a')).some((w) => w.code === 'line-as-raster')).toBe(false);
     // An LP4 or LP5 can cut with Lines set to Vector.
-    expect(lineLimit({ name: 'LaserPecker LP4 Bluetooth' })).toMatch(
-      /USB or set Lines to Vector \(experimental\)/,
-    );
+    expect(lineLimit({ name: 'LaserPecker LP4 Bluetooth' })).toMatch(/set Lines to Vector/);
     expect(lineLimit({ name: 'LaserPecker LP3' })).not.toMatch(/Vector/);
   });
 });

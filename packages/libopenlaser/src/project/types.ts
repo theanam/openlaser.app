@@ -199,6 +199,11 @@ export interface JobSettings {
   accessoryId?: Id | null;
   /** mm, of the round object on a rotary. */
   objectDiameter?: number;
+  /**
+   * How a LaserPecker that takes vector files (LP4, LP5) burns line layers: following the lines, or
+   * scanned row by row as an image. Vector when unset.
+   */
+  lines?: 'vector' | 'image';
 }
 
 export interface MachineProfile {

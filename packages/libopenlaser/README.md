@@ -181,7 +181,7 @@ function idle(machine: GrblConnection): Promise<void> {
 
 ### LaserPecker
 
-LaserPecker LP2 to LP5 speak their own protocol: the job is uploaded as a dithered image, then started. The connection reads the model and firmware, frames at the lowest power, and burns one image per burn setting (and per laser on dual-laser models).
+LaserPecker LP2 to LP5 speak their own protocol: the job is uploaded as a dithered image, then started. The connection reads the model and firmware, frames at the lowest power, and burns one image per burn setting (and per laser on dual-laser models). On the LP4 and LP5, line layers go as vector files that follow the lines; set `jobSettings.lines` to `'image'` to scan them instead.
 
 ```ts
 /**
@@ -229,7 +229,7 @@ export async function engraveOnLaserPecker(
     if (blocking) throw new Error(blocking.message);
     if (!payload) throw new Error('Nothing to engrave');
 
-    // One part per burn setting (power, depth, passes), each an image file the device stores.
+    // One part per burn setting (power, depth, passes), each a file the device stores.
     return await machine.run({
       accessory: payload.accessory,
       parts: payload.parts.map((part) => ({
@@ -238,6 +238,7 @@ export async function engraveOnLaserPecker(
           power: part.power,
           depth: part.depth,
           passes: part.passes,
+          speed: part.speed,
           x: part.file.x,
           y: part.file.y,
           laserType: part.laserType,

@@ -103,7 +103,7 @@ test('Stop stays on Help while a LaserPecker is connected', async ({ page }) => 
   await expect(page.getByTestId('page-help').getByTestId('stop')).toBeVisible();
 });
 
-test('an LP4 scans lines into the image, with Vector as an experimental choice', async ({ page }) => {
+test('an LP4 follows lines by default, and Image is saved with the project', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('change-machine').click();
   await page.getByTestId('preset-search').fill('lp4 bluetooth');
@@ -112,26 +112,36 @@ test('an LP4 scans lines into the image, with Vector as an experimental choice',
   await page.getByTestId('tool-rect').click();
   await dragOnCanvas(page, [0.45, 0.45], [0.55, 0.55]);
   await page.getByTestId('mode-line').click();
-  await expect(page.getByTestId('line-limit')).toContainText('cannot cut');
+  // The choice belongs to the project, so it shows before connecting.
+  await expect(page.getByTestId('lp-lines-vector')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('line-limit')).toHaveCount(0);
 
   await page.getByTestId('lp-connect-virtual').click();
   await expect(page.getByTestId('lp-state')).toHaveText('Idle');
-  await expect(page.getByTestId('lp-lines-image')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('lp-lines-experimental')).toHaveCount(0);
   await page.getByTestId('lp-start').click();
   const dialog = page.getByTestId('safety-dialog');
   await expect(dialog).toBeVisible();
   for (const box of await dialog.getByTestId('safety-check').all()) await box.click();
   await page.getByTestId('safety-confirm').click();
   await expect(page.getByText('Job complete')).toBeVisible({ timeout: 20_000 });
+  // Print start carries a speed only for vector files.
+  const starts = async () =>
+    ((await page.getByTestId('lp-log').textContent()) ?? '')
+      .split('\n')
+      .filter((l) => l.startsWith('→ aa bb 1a 01 01'))
+      .map((l) => l.split(' ').slice(24, 26).join(''));
+  expect((await starts()).at(-1)).not.toBe('0000');
   await expect(page.getByText('Job complete')).toHaveCount(0, { timeout: 10_000 });
 
-  await page.getByTestId('lp-lines-vector').click();
-  await expect(page.getByTestId('lp-lines-vector')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('lp-lines-experimental')).toContainText('Experimental');
-  // Lines can cut now, so the layer says nothing about scanning.
-  await expect(page.getByTestId('line-limit')).toHaveCount(0);
+  await page.getByTestId('lp-lines-image').click();
+  await expect(page.getByTestId('line-limit')).toContainText('cannot cut');
   await page.getByTestId('lp-start').click();
   await page.getByTestId('safety-confirm').click();
   await expect(page.getByText('Job complete')).toBeVisible({ timeout: 20_000 });
+  expect((await starts()).at(-1)).toBe('0000');
+
+  // Let the autosave land, so the reload reopens the project.
+  await expect(page.getByText('Saved in browser')).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await expect(page.getByTestId('lp-lines-image')).toHaveAttribute('aria-pressed', 'true');
 });

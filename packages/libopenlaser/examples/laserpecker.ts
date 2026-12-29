@@ -43,7 +43,7 @@ export async function engraveOnLaserPecker(
     if (blocking) throw new Error(blocking.message);
     if (!payload) throw new Error('Nothing to engrave');
 
-    // One part per burn setting (power, depth, passes), each an image file the device stores.
+    // One part per burn setting (power, depth, passes), each a file the device stores.
     return await machine.run({
       accessory: payload.accessory,
       parts: payload.parts.map((part) => ({
@@ -52,6 +52,7 @@ export async function engraveOnLaserPecker(
           power: part.power,
           depth: part.depth,
           passes: part.passes,
+          speed: part.speed,
           x: part.file.x,
           y: part.file.y,
           laserType: part.laserType,

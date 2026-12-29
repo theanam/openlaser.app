@@ -70,7 +70,7 @@ openlaser drives LaserPecker engravers directly. Pick **Connect laser → Blueto
 - **Both lasers on the LP4 and LP5**: each layer picks 450 nm blue or 1064 nm infrared.
 - **Rotary and slide** from the Machine panel, with the work area following.
 
-Over Bluetooth (and on the LP2 and LP3 over USB), the laser takes each layer as an image, so line layers engrave their lines and cannot cut. To cut on an LP4 or LP5, connect over USB. **Experimental:** set Lines to Vector in the Machine panel to send LP4 and LP5 line layers as vector files that follow the lines. It has not been confirmed on an LP4 yet, so try it on scrap at low power first.
+On the LP4 and LP5, line layers follow their lines, so they can cut and score. Prefer them scanned like a picture? Set Lines to Image in the Machine panel; the choice is saved with the project. The LP2 and LP3 take every layer as an image, so their line layers engrave and cannot cut.
 
 Protocol details come from the [LaserPecker protocol notes](https://github.com/nerdocs/pyrograph/blob/main/docs/protocol.md) by nerdocs (see [Credits](#credits)). LaserPecker is a trademark of its owner; openlaser is not affiliated with it.
 

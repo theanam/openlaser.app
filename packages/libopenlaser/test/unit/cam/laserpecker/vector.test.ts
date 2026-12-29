@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   encodeGcodeFile,
   laserPeckerEncoder,
+  sendsVectorLines,
   takesVectorLines,
   TAG_GCODE,
   vectorizeJob,
@@ -18,16 +19,17 @@ const lp4 = profile({
 });
 const line = (id: string, over = {}) => layer({ id, mode: 'line', power: 40, speed: 2400, ...over });
 const fill = (id: string, over = {}) => layer({ id, mode: 'fill', power: 40, speed: 2400, ...over });
-const encode = (layers: ReturnType<typeof layer>[], vectorLines = true) =>
+const encode = (layers: ReturnType<typeof layer>[], lines?: 'vector' | 'image', machine = lp4) =>
   laserPeckerEncoder.encode(
     compileInput(
       project(
         layers,
         layers.map((l, i) => vectorObject(`o${i}`, l.id, [rectPath(10 + i * 20, 10, 10, 5)])),
+        lines ? { lines } : {},
       ),
-      { profile: lp4 },
+      { profile: machine },
     ),
-    { dpi: 254, px: 4, packed: false, vectorLines },
+    { dpi: 254, px: 4, packed: false },
   );
 const header = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, 64);
 const text = (data: Uint8Array) => new TextDecoder().decode(data.subarray(64));
@@ -104,8 +106,21 @@ describe('LaserPecker G-code files', () => {
     expect(first.match(/^M3/gm)).toHaveLength(1);
   });
 
-  it('scans lines into the bitmap when vectors are off', () => {
-    const { payload, warnings } = encode([line('cut')], false);
+  it('follows the lines unless the project says image', () => {
+    expect(sendsVectorLines(lp4, undefined)).toBe(true);
+    expect(sendsVectorLines(lp4, { lines: 'vector' })).toBe(true);
+    expect(sendsVectorLines(lp4, { lines: 'image' })).toBe(false);
+    expect(sendsVectorLines({ name: 'LaserPecker LP2' }, { lines: 'vector' })).toBe(false);
+    expect(encode([line('cut')], 'vector').payload!.parts.map((p) => p.vector)).toEqual([true]);
+  });
+
+  it('scans lines on a machine that takes no vector files, whatever the project says', () => {
+    const lp2 = { ...lp4, name: 'LaserPecker LP2' };
+    expect(encode([line('cut')], 'vector', lp2).payload!.parts.map((p) => p.vector)).toEqual([false]);
+  });
+
+  it('scans lines into the bitmap when the project says image', () => {
+    const { payload, warnings } = encode([line('cut')], 'image');
     expect(payload!.parts.map((p) => p.vector)).toEqual([false]);
     expect(warnings).toContainEqual(expect.objectContaining({ code: 'line-as-raster' }));
   });
